@@ -1,3 +1,7 @@
+> **Archived historical artifact** (see `session-artifacts/checkpoints/index.md` and
+> `docs/SESSION_RECONSTRUCTION.md`): raw session checkpoint about the separate `D:\Github\paperclip` repo, not
+> this standalone package's current state.
+
 <overview>
 The user wanted Paperclip (D:\Github\paperclip) to gain a first-class GitHub Copilot model provider, and validated against D:\Github\copilot-sdk. A built-in `copilot_local` adapter was scaffolded, registered, tested, and end-to-end smoke-validated using the `copilot` CLI v1.0.32. The user then flagged that the model dropdown for `copilot_local` is missing/wrong for `claude-opus-4.7`. Mid-investigation of that bug, summarization was requested.
 </overview>

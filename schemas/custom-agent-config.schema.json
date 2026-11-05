@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://copilot-local-adapter/schemas/custom-agent-config.schema.json",
+  "title": "CustomAgentConfig",
+  "description": "Normalized custom agent shape produced by src/customAgents.js (from .github/agents/*.agent.md), src/claudeAgentAdapter.js (from Claude-style agent markdown), or accepted directly from a copilot-sdk-style SessionConfig.customAgents[] entry. Field names are camelCase; parsers translate kebab-case YAML frontmatter keys (e.g. disable-model-invocation, user-invocable, mcp-servers) into this shape.",
+  "type": "object",
+  "properties": {
+    "name": { "type": "string", "description": "Unique agent name; falls back to the source file's base name when the frontmatter omits it." },
+    "displayName": { "type": "string", "description": "Display name for UI purposes (copilot-sdk field)." },
+    "description": { "type": "string", "description": "Required by the GitHub .agent.md format; recommended everywhere." },
+    "tools": { "type": ["array", "null"], "items": { "type": "string" }, "description": "Tool names/aliases the agent may use; null/omitted = all tools." },
+    "prompt": { "type": "string", "description": "System prompt content: the markdown body below the YAML frontmatter, or the SDK's `prompt` field." },
+    "mcpServers": {
+      "type": "object",
+      "description": "Agent-scoped MCP servers; see mcp-server-config.schema.json.",
+      "additionalProperties": { "type": "object" }
+    },
+    "infer": { "type": "boolean", "description": "Retired GitHub field; true unless disableModelInvocation/userInvocable say otherwise. Default true." },
+    "skills": { "type": "array", "items": { "type": "string" }, "description": "Skill names eagerly preloaded into this agent's context (opt-in)." },
+    "target": { "type": "string", "enum": ["vscode", "github-copilot"], "description": "GitHub .agent.md field restricting which environment loads this agent. Omitted = both." },
+    "model": { "type": "string", "description": "Model to use when this custom agent executes; inherits session default when unset." },
+    "disableModelInvocation": { "type": "boolean", "description": "From `disable-model-invocation`; true forces manual selection only." },
+    "userInvocable": { "type": "boolean", "description": "From `user-invocable`; false means the agent can only be reached programmatically. Default true." },
+    "metadata": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Free-form annotations from the `metadata` frontmatter key." },
+    "source": { "type": "string", "description": "Absolute path to the originating *.agent.md / *.md file, when loaded from disk." },
+    "sourceFormat": { "type": "string", "enum": ["sdk", "github-agent-md", "claude-subagent-md"], "description": "Which convention produced this normalized config." }
+  },
+  "required": ["name", "prompt"],
+  "additionalProperties": true
+}

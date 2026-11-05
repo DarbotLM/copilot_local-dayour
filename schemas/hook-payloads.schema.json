@@ -1,0 +1,513 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://copilot-local-adapter/schemas/hook-payloads.schema.json",
+  "title": "HookPayloads",
+  "description": "Mirrors copilot-sdk SessionHooks input/output pairs (nodejs/src/types.ts). Inputs use BaseHookInput { sessionId, timestamp: Date, workingDirectory }; cwd remains accepted as a legacy serialized alias but is not the SDK field.",
+  "definitions": {
+    "BaseHookInput": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "description": "Runtime session ID that triggered the hook."
+        },
+        "timestamp": {
+          "description": "SDK type is Date; serialized hook payloads commonly use ISO strings or numeric timestamps."
+        },
+        "workingDirectory": {
+          "type": "string",
+          "description": "SDK BaseHookInput.workingDirectory."
+        },
+        "cwd": {
+          "type": "string",
+          "description": "Legacy copilot_local alias accepted for serialized/batch payloads."
+        }
+      },
+      "required": [
+        "sessionId",
+        "timestamp",
+        "workingDirectory"
+      ],
+      "additionalProperties": true
+    },
+    "PreToolUseHookInput": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "description": "Runtime session ID that triggered the hook."
+        },
+        "timestamp": {
+          "description": "SDK type is Date; serialized hook payloads commonly use ISO strings or numeric timestamps."
+        },
+        "workingDirectory": {
+          "type": "string",
+          "description": "SDK BaseHookInput.workingDirectory."
+        },
+        "cwd": {
+          "type": "string",
+          "description": "Legacy copilot_local alias accepted for serialized/batch payloads."
+        },
+        "toolName": {
+          "type": "string"
+        },
+        "toolArgs": {}
+      },
+      "required": [
+        "sessionId",
+        "timestamp",
+        "workingDirectory",
+        "toolName",
+        "toolArgs"
+      ],
+      "additionalProperties": true
+    },
+    "PreToolUseHookOutput": {
+      "type": "object",
+      "properties": {
+        "permissionDecision": {
+          "type": "string",
+          "enum": [
+            "allow",
+            "deny",
+            "ask"
+          ]
+        },
+        "permissionDecisionReason": {
+          "type": "string"
+        },
+        "modifiedArgs": {},
+        "additionalContext": {
+          "type": "string"
+        },
+        "suppressOutput": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    },
+    "PreMcpToolCallHookInput": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "description": "Runtime session ID that triggered the hook."
+        },
+        "timestamp": {
+          "description": "SDK type is Date; serialized hook payloads commonly use ISO strings or numeric timestamps."
+        },
+        "workingDirectory": {
+          "type": "string",
+          "description": "SDK BaseHookInput.workingDirectory."
+        },
+        "cwd": {
+          "type": "string",
+          "description": "Legacy copilot_local alias accepted for serialized/batch payloads."
+        },
+        "toolCallId": {
+          "type": "string"
+        },
+        "serverName": {
+          "type": "string"
+        },
+        "toolName": {
+          "type": "string"
+        },
+        "arguments": {},
+        "_meta": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "sessionId",
+        "timestamp",
+        "workingDirectory",
+        "serverName",
+        "toolName",
+        "arguments"
+      ],
+      "additionalProperties": true
+    },
+    "PreMcpToolCallHookOutput": {
+      "type": "object",
+      "properties": {
+        "metaToUse": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "PostToolUseHookInput": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "description": "Runtime session ID that triggered the hook."
+        },
+        "timestamp": {
+          "description": "SDK type is Date; serialized hook payloads commonly use ISO strings or numeric timestamps."
+        },
+        "workingDirectory": {
+          "type": "string",
+          "description": "SDK BaseHookInput.workingDirectory."
+        },
+        "cwd": {
+          "type": "string",
+          "description": "Legacy copilot_local alias accepted for serialized/batch payloads."
+        },
+        "toolName": {
+          "type": "string"
+        },
+        "toolArgs": {},
+        "toolResult": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "sessionId",
+        "timestamp",
+        "workingDirectory",
+        "toolName",
+        "toolArgs",
+        "toolResult"
+      ],
+      "additionalProperties": true
+    },
+    "PostToolUseHookOutput": {
+      "type": "object",
+      "properties": {
+        "modifiedResult": {
+          "type": "object"
+        },
+        "additionalContext": {
+          "type": "string"
+        },
+        "suppressOutput": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    },
+    "PostToolUseFailureHookInput": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "description": "Runtime session ID that triggered the hook."
+        },
+        "timestamp": {
+          "description": "SDK type is Date; serialized hook payloads commonly use ISO strings or numeric timestamps."
+        },
+        "workingDirectory": {
+          "type": "string",
+          "description": "SDK BaseHookInput.workingDirectory."
+        },
+        "cwd": {
+          "type": "string",
+          "description": "Legacy copilot_local alias accepted for serialized/batch payloads."
+        },
+        "toolName": {
+          "type": "string"
+        },
+        "toolArgs": {},
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "timestamp",
+        "workingDirectory",
+        "toolName",
+        "toolArgs",
+        "error"
+      ],
+      "additionalProperties": true
+    },
+    "PostToolUseFailureHookOutput": {
+      "type": "object",
+      "properties": {
+        "additionalContext": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "UserPromptSubmittedHookInput": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "description": "Runtime session ID that triggered the hook."
+        },
+        "timestamp": {
+          "description": "SDK type is Date; serialized hook payloads commonly use ISO strings or numeric timestamps."
+        },
+        "workingDirectory": {
+          "type": "string",
+          "description": "SDK BaseHookInput.workingDirectory."
+        },
+        "cwd": {
+          "type": "string",
+          "description": "Legacy copilot_local alias accepted for serialized/batch payloads."
+        },
+        "prompt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "timestamp",
+        "workingDirectory",
+        "prompt"
+      ],
+      "additionalProperties": true
+    },
+    "UserPromptSubmittedHookOutput": {
+      "type": "object",
+      "properties": {
+        "modifiedPrompt": {
+          "type": "string"
+        },
+        "additionalContext": {
+          "type": "string"
+        },
+        "suppressOutput": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    },
+    "SessionStartHookInput": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "description": "Runtime session ID that triggered the hook."
+        },
+        "timestamp": {
+          "description": "SDK type is Date; serialized hook payloads commonly use ISO strings or numeric timestamps."
+        },
+        "workingDirectory": {
+          "type": "string",
+          "description": "SDK BaseHookInput.workingDirectory."
+        },
+        "cwd": {
+          "type": "string",
+          "description": "Legacy copilot_local alias accepted for serialized/batch payloads."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "startup",
+            "resume",
+            "new"
+          ]
+        },
+        "initialPrompt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "timestamp",
+        "workingDirectory",
+        "source"
+      ],
+      "additionalProperties": true
+    },
+    "SessionStartHookOutput": {
+      "type": "object",
+      "properties": {
+        "additionalContext": {
+          "type": "string"
+        },
+        "modifiedConfig": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    },
+    "SessionEndHookInput": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "description": "Runtime session ID that triggered the hook."
+        },
+        "timestamp": {
+          "description": "SDK type is Date; serialized hook payloads commonly use ISO strings or numeric timestamps."
+        },
+        "workingDirectory": {
+          "type": "string",
+          "description": "SDK BaseHookInput.workingDirectory."
+        },
+        "cwd": {
+          "type": "string",
+          "description": "Legacy copilot_local alias accepted for serialized/batch payloads."
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "error",
+            "abort",
+            "timeout",
+            "user_exit"
+          ]
+        },
+        "finalMessage": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "timestamp",
+        "workingDirectory",
+        "reason"
+      ],
+      "additionalProperties": true
+    },
+    "SessionEndHookOutput": {
+      "type": "object",
+      "properties": {
+        "suppressOutput": {
+          "type": "boolean"
+        },
+        "cleanupActions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sessionSummary": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "ErrorOccurredHookInput": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "description": "Runtime session ID that triggered the hook."
+        },
+        "timestamp": {
+          "description": "SDK type is Date; serialized hook payloads commonly use ISO strings or numeric timestamps."
+        },
+        "workingDirectory": {
+          "type": "string",
+          "description": "SDK BaseHookInput.workingDirectory."
+        },
+        "cwd": {
+          "type": "string",
+          "description": "Legacy copilot_local alias accepted for serialized/batch payloads."
+        },
+        "error": {
+          "type": "string"
+        },
+        "errorContext": {
+          "type": "string",
+          "enum": [
+            "model_call",
+            "tool_execution",
+            "system",
+            "user_input"
+          ]
+        },
+        "recoverable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "sessionId",
+        "timestamp",
+        "workingDirectory",
+        "error",
+        "errorContext",
+        "recoverable"
+      ],
+      "additionalProperties": true
+    },
+    "ErrorOccurredHookOutput": {
+      "type": "object",
+      "properties": {
+        "suppressOutput": {
+          "type": "boolean"
+        },
+        "errorHandling": {
+          "type": "string",
+          "enum": [
+            "retry",
+            "skip",
+            "abort"
+          ]
+        },
+        "retryCount": {
+          "type": "number"
+        },
+        "userNotification": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/definitions/PreToolUseHookInput"
+    },
+    {
+      "$ref": "#/definitions/PreToolUseHookOutput"
+    },
+    {
+      "$ref": "#/definitions/PreMcpToolCallHookInput"
+    },
+    {
+      "$ref": "#/definitions/PreMcpToolCallHookOutput"
+    },
+    {
+      "$ref": "#/definitions/PostToolUseHookInput"
+    },
+    {
+      "$ref": "#/definitions/PostToolUseHookOutput"
+    },
+    {
+      "$ref": "#/definitions/PostToolUseFailureHookInput"
+    },
+    {
+      "$ref": "#/definitions/PostToolUseFailureHookOutput"
+    },
+    {
+      "$ref": "#/definitions/UserPromptSubmittedHookInput"
+    },
+    {
+      "$ref": "#/definitions/UserPromptSubmittedHookOutput"
+    },
+    {
+      "$ref": "#/definitions/SessionStartHookInput"
+    },
+    {
+      "$ref": "#/definitions/SessionStartHookOutput"
+    },
+    {
+      "$ref": "#/definitions/SessionEndHookInput"
+    },
+    {
+      "$ref": "#/definitions/SessionEndHookOutput"
+    },
+    {
+      "$ref": "#/definitions/ErrorOccurredHookInput"
+    },
+    {
+      "$ref": "#/definitions/ErrorOccurredHookOutput"
+    }
+  ]
+}

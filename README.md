@@ -24,11 +24,11 @@ copilot -p <prompt> --output-format json --no-color -s --no-ask-user --allow-all
 The base command is extended by `buildCopilotArgs(options)`:
 
 - Prompt/session: `prompt`, `interactive`, `resumeSessionId`, `sessionId`, `continueSession`, `name`, stale-session retry for `resumeSessionId`.
-- Model/reasoning/context: `model`, `effort`, `reasoningEffort`, `context`, `mode`, `plan`, `autopilot`, `stream`.
+- Model/reasoning/context: `model`, `agent`, `effort`, `reasoningEffort`, `context`, `mode`, `plan`, `autopilot`, `stream`.
 - Paths/attachments: `cwd`, automatic `--add-dir <cwd>` unless `addCwd: false`, `addDirs`, `attachments`, `allowAllPaths`, `disallowTempDir`.
 - Permissions/URLs/tools: `allowAllTools` defaults to true; `allowTools`, `denyTools`, `availableTools`, `excludedTools`, `allowUrls`, `denyUrls`, `allowAllUrls` map to runtime policy flags.
 - MCP/GitHub host: `additionalMcpConfigs`, `disableBuiltinMcps`, `disableMcpServers`, `enableAllGithubMcpTools`, `addGithubMcpTools`, `addGithubMcpToolsets`, `hostname`/`gheHost`.
-- BYOK/provider env: `providerBaseUrl`, `providerType`, `providerApiKey`, `providerBearerToken`, `providerWireApi`, `providerTransport`, `providerModelId`, `providerWireModel`, `providerMaxPromptTokens`, `providerMaxOutputTokens`, and `offline` are converted to `COPILOT_PROVIDER_*`/`COPILOT_OFFLINE` environment variables.
+- BYOK/provider env: `providerBaseUrl`, `providerType`, `providerApiKey`, `providerBearerToken`, `providerWireApi`, `providerTransport`, `providerAzureApiVersion`, `providerModelId`, `providerWireModel`, `providerMaxPromptTokens`, `providerMaxOutputTokens`, and `offline` are converted to `COPILOT_PROVIDER_*`/`COPILOT_OFFLINE` environment variables.
 
 `runCopilotLocal` returns command metadata plus parsed output: `sessionId`, `model`, `summary`, `errorMessage`, `usage`, `premiumRequests`, `clearSession`, `stdout`, `stderr`, `resultJson`, and `result`.
 
@@ -38,6 +38,8 @@ The base command is extended by `buildCopilotArgs(options)`:
 import {
   runCopilotLocal,
   buildCopilotArgs,
+  buildCopilotEnv,
+  buildCopilotSdkArgs,
   createCopilotLocalAdapter,
   parseCopilotJsonl,
   listCopilotLocalModels,
@@ -54,9 +56,18 @@ import { parseCopilotJsonl } from 'copilot-local-adapter/parse';
 import { listCopilotLocalModels } from 'copilot-local-adapter/models';
 import { validateCopilotToken } from 'copilot-local-adapter/auth';
 import { copilotLogin } from 'copilot-local-adapter/login';
+import { getSchema, validateNamed } from 'copilot-local-adapter/schema';
+import { writeTempMcpConfigFile } from 'copilot-local-adapter/mcpConfig';
+import { defineTool, createToolExecutionBridge } from 'copilot-local-adapter/tools';
+import { loadAllCustomAgents } from 'copilot-local-adapter/customAgents';
+import { loadClaudeAgentsFromDirectory } from 'copilot-local-adapter/claudeAgentAdapter';
+import { loadSkillsFromDirectories } from 'copilot-local-adapter/skills';
+import { checkParserCoverage } from 'copilot-local-adapter/eventSchema';
+import { getObjectModelCoverage } from 'copilot-local-adapter/objectModel';
+import { lowerSdkSessionConfig } from 'copilot-local-adapter/sdkConfig';
 ```
 
-The package also exposes `./parse`, `./models`, `./auth`, and `./login` subpaths.
+The package also exposes `./parse`, `./models`, `./auth`, `./login`, `./schema`, `./mcpConfig`, `./tools`, `./customAgents`, `./claudeAgentAdapter`, `./skills`, `./eventSchema`, `./objectModel`, and `./sdkConfig` subpaths.
 
 ## Parser metadata
 
@@ -147,6 +158,136 @@ TypeScript source, so it is not a drop-in external npm plugin without separately
 building/packaging it and resolving that workspace dependency. Once the SDK
 route works in Paperclip, the same interface can be shipped as a local plugin.
 
+## SDK compatibility
+
+The package now mirrors several `copilot-sdk` (`D:\Github\copilot-sdk`) surfaces so config written for the
+SDK's in-process `SessionConfig` can be reused against this CLI-shelling adapter.
+
+### Machine-readable schemas (`src/schema.js`, `schemas/*.json`)
+
+`schemas/*.json` are self-contained draft-07 JSON Schemas (only local `#/definitions/...` refs, no
+external refs) for `RunOptions`, `ParsedResult`, `SessionEvent`, `MCPServerConfig`, `CustomAgentConfig`,
+`SkillManifest`, `ProviderConfig`, `ToolDefinition`, `Permission`, and `HookPayloads`. `src/schema.js` loads
+them, exposes the `SCHEMAS` registry, `getSchema(name)`/`getDefinition(name, def)`, and a small
+dependency-free validator: `validate(schema, value)`, `validateNamed(name, value)` (both return
+`{valid, errors}`), and `assertValid(name, value)` (throws a joined-message `Error`).
+
+### `buildCopilotSdkArgs(sessionConfig, options?)` -- SDK config translator
+
+Accepts a `copilot-sdk`-style `SessionConfig` and lowers it to Copilot CLI args/env/temp config files:
+
+```js
+import { buildCopilotSdkArgs, runCopilotLocal } from 'copilot-local-adapter';
+
+const { args, env, tempPaths, warnings, cleanup } = await buildCopilotSdkArgs({
+  prompt: 'List the open MCP servers',
+  model: 'gpt-5.4',
+  agent: 'researcher',
+  provider: { type: 'azure', baseUrl: 'https://my-resource.openai.azure.com', azure: { apiVersion: '2024-10-21' } },
+  mcpServers: { github: { type: 'http', url: 'https://api.githubcopilot.com/mcp/', tools: ['*'] } },
+  customAgents: [{ name: 'researcher', prompt: 'Answer questions read-only.', tools: ['grep', 'glob', 'view'] }]
+});
+
+try {
+  // args/env are ready for the real `copilot` CLI invocation runCopilotLocal builds internally.
+} finally {
+  await cleanup(); // removes any temp MCP config file / materialized agent or skill directories
+}
+```
+
+Confirmed, ground-truthed mappings (via the installed CLI's own `copilot --help` / `copilot help providers`):
+`model`/`reasoningEffort`/`sessionId`/`availableTools`/`excludedTools` pass straight through; `workingDirectory`
+-> `cwd`; `streaming` -> `stream`; `agent` -> `--agent <name>`; `provider.*` -> `COPILOT_PROVIDER_*` env vars
+(including `provider.azure.apiVersion` -> `COPILOT_PROVIDER_AZURE_API_VERSION`, confirmed by `copilot help
+providers` and added to `buildCopilotEnv`'s mapping); `mcpServers` is written to a temp JSON file and passed as
+`` --additional-mcp-config @<path> `` (the CLI treats an unprefixed value as inline JSON and only reads a file
+when the value is `@`-prefixed). `customAgents[]`/`skillDirectories` have no per-run CLI flag for *defining*
+new agents/skills, so they are materialized as `.github/agents/*.agent.md` / `.agents/skills/*/SKILL.md` files
+under a temp directory (added via `--add-dir`) by default, or directly into a real working directory when
+`options.materializeInWorkingDirectory: true` is passed for guaranteed discovery -- materialization rejects
+names containing path separators, refuses to overwrite a pre-existing same-named file unless
+`options.overwriteExistingAgentsAndSkills: true`, and rolls back anything already written if a later step
+fails, so partial failures never orphan temp files (including MCP server secrets) on disk. In-process-only SDK
+concepts (`tools[]` handlers, `hooks`, `onPermissionRequest`, `commands`, etc.) cannot be lowered to subprocess
+args and are surfaced in `warnings` instead of silently dropped. The pure lowering step (no CLI-arg building)
+is also available directly as `lowerSdkSessionConfig` from `copilot-local-adapter/sdkConfig`.
+
+### Custom agents (`src/customAgents.js`, `src/claudeAgentAdapter.js`)
+
+`loadAllCustomAgents({ cwd, includeUserLevel })` parses `.github/agents/*.agent.md` (repo-level) and
+`~/.copilot/agents/*.agent.md` (user-level, repo wins on name collision) into normalized `CustomAgentConfig`
+objects, following the documented frontmatter fields (`name`, `description`, `target`, `tools`, `model`,
+`disable-model-invocation`, `user-invocable`, `mcp-servers`, `metadata`) and the GitHub tool-alias table
+(`execute`/`read`/`edit`/`search`/`agent`/`web`/`todo`). `selectActiveAgent(agents, name)` resolves the
+`agent` SessionConfig field with a helpful error when the name isn't found. `src/claudeAgentAdapter.js` adapts
+Claude Code's `.claude/agents/**/*.md` subagent convention (and `context: fork` Agent Skills) into the same
+`CustomAgentConfig` shape via `loadClaudeAgentsFromDirectory`/`parseClaudeSubagentFile`/`adaptClaudeSkillToAgent`,
+preserving Claude-only fields (`disallowedTools`, `permissionMode`, `maxTurns`, `color`, ...) as extra
+properties rather than lossily remapping them through GitHub's tool vocabulary. `adaptClaudeSkillToAgent` also
+carries a forked skill's `allowedTools` allow-list into `CustomAgentConfig.tools` (omitting it would otherwise
+widen the forked agent to "all tools") and maps `disableModelInvocation` onto the equivalent
+`CustomAgentConfig.disableModelInvocation` field instead of dropping it. There is no separate "agent-card"
+markdown convention recognized by this adapter -- Claude Code / Agent Skills authors sometimes call a
+subagent's `SKILL.md`/`*.md` frontmatter+body an "agent card"; that's just the same frontmatter document
+`parseClaudeSubagentFrontmatter`/`adaptClaudeSkillToAgent` already parse, not a distinct schema.
+
+### Skill registry (`src/skills.js`)
+
+`loadSkillsFromDirectories(skillDirectories)` discovers `SKILL.md` files in each parent directory's immediate
+subdirectories (matching `copilot-sdk`'s `skillDirectories` semantics), validates/normalizes them against
+`SkillManifest` (`name`, `description`, `body`, plus Agent Skills-compatible `license`, `allowedTools`,
+`disableModelInvocation`, `context`, `metadata`), and `applyDisabledSkills`/`filterEnabledSkills` implement
+`disabledSkills`.
+
+### MCP object config (`src/mcpConfig.js`)
+
+`writeTempMcpConfigFile(mcpServers)` validates an SDK-style `Record<name, MCPServerConfig>` map (stdio or
+HTTP/SSE, matching `copilot-sdk`'s `MCPServerConfig` union) and writes a temp `{"mcpServers": {...}}` JSON file
+-- the same shape as a real `~/.copilot/mcp-config.json` -- for use with `--additional-mcp-config`.
+`cleanupTempMcpConfigFile`/`mergeMcpServerMaps` round out the lifecycle.
+
+### Tool schema bridge (`src/tools.js`)
+
+`defineTool(name, config)` mirrors `copilot-sdk`'s `defineTool()`: `parameters` may be a raw JSON Schema
+object or any object exposing a `toJSONSchema()` method (duck-typed Zod-like schema), normalized via
+`toJsonSchema()`. `createToolExecutionBridge(options)` is a local, in-process tool registry/dispatcher
+(`register`/`unregister`/`get`/`list`/`invoke`) with the same permission-gate shape as the SDK's
+`PermissionHandler`; wiring registered handlers into a live `copilot` subprocess requires exposing them via a
+local MCP stdio server referenced in `mcpServers`.
+
+### Generated event schema sync (`src/eventSchema.js`)
+
+`checkParserCoverage()` compares `src/parse.js`'s handled JSONL event types against the canonical
+`SessionEvent` catalog. The bundled snapshot was captured from the generated SDK source
+(`D:\Github\copilot-sdk\nodejs\src\generated\session-events.ts`) at 102 types as of its last sync; it is a
+static fallback, not auto-updated, so it can drift behind the live SDK checkout over time. At runtime
+`loadCanonicalSessionEventCatalog()` prefers an installed `@github/copilot*`
+`schemas/session-events.schema.json` when present, then SDK generated TS, then the bundled snapshot -- so a dev
+checkout with a sibling `copilot-sdk` repo resolves the live catalog automatically, while a standalone install
+without that sibling falls back to the 102-type snapshot. Coverage results include `sourceCounts` so installed
+CLI/schema and generated SDK catalog counts are visible if they differ; do not treat the "102" figure as
+current without checking `sourceCounts`.
+
+### Copilot SDK object model (`src/objectModel.js`)
+
+`src/objectModel.js` is the clippy-om-inspired object-model registry for the `copilot-sdk` public Node API:
+232 entries across client/session/events/tools/MCP/providers/permissions/hooks/skills/agents/canvas/telemetry
+domains, including 102 generated `SessionEvent` subtype entries. It includes registry validation plus graph,
+JSON projection, diagnostics, relationship, and coverage helpers. It is a **complete public catalog** of the
+SDK surface currently modeled by copilot_local, but intentionally reports `completeSchemaBackedModel: false`
+because only the high-value runtime contracts are schema-backed today. Use `getObjectModelCoverage()`,
+`getObjectModelGraph()`, `getObjectModelJsonProjection()`, `getObjectModelDiagnostics()`, or
+`formatObjectModelCoverage()` to inspect the gap.
+
+## Integration task artifacts
+
+Task-oriented JSON integration plans live under `integrations/` for `D:\Github\mxc`, `D:\Github\clippyclaw`,
+and `D:\Github\clippyclaw\tools\clippy-acp`, plus `hermes-agent/` for `D:\Github\hermes-agent`. The remaining
+work to turn the object-model catalog into full behavioral SDK parity is tracked in
+`objectmodel/copilot-sdk-objectmodel.tasks.json`. The proposed multi-package `copilot_toolbox` architecture,
+transport boundaries, dependency strategy, consumer migrations, and phased acceptance gates are tracked in
+`copilot-toolbox/copilot-toolbox.architecture.tasks.json`.
+
 ## CLI
 
 ```powershell
@@ -161,7 +302,11 @@ The CLI mirrors the API flags for sessions, permissions, MCP, GitHub Enterprise 
 
 | Path | Purpose |
 |---|---|
-| `src/` | Standalone runner, parser, auth/login helpers, and model discovery. |
+| `src/` | Standalone runner, parser, auth/login helpers, model discovery, schemas, and SDK-compatibility modules (mcpConfig, tools, customAgents, claudeAgentAdapter, skills, eventSchema, sdkConfig). |
+| `schemas/` | Machine-readable JSON Schemas backing `src/schema.js`. |
+| `integrations/` | Task-oriented integration plans for MXC, ClippyClaw, and clippy-acp. |
+| `hermes-agent/` | Task-oriented integration plan for Hermes Agent. |
+| `copilot-toolbox/` | Architecture and dependency-aware build plan for the reusable Copilot toolbox. |
 | `bin/copilot-local.js` | CLI entry point. |
 | `test/` | Node built-in test runner coverage. |
 | `paperclip-adapter/` | Snapshot of the original Paperclip adapter package. |

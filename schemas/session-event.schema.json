@@ -1,0 +1,458 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://copilot-local-adapter/schemas/session-event.schema.json",
+  "title": "SessionEvent",
+  "description": "Generic envelope for a single JSONL event line produced by the GitHub Copilot CLI runtime and normalized by src/parse.js. The canonical, versioned catalog of known top-level `type` values is provided in the sibling `catalog` array (sourced from the GitHub Copilot CLI's own session-events.schema.json; see src/eventSchema.js for how it is synced/measured). `type` intentionally stays an open string here (not an enum) so unrecognized future event types keep validating and land in parseCopilotJsonl's unknownEvents bucket instead of failing.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Unique event identifier (UUID v4)."
+    },
+    "timestamp": {
+      "type": "string",
+      "description": "ISO 8601 timestamp."
+    },
+    "parentId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Chronologically preceding event id; null for the first event."
+    },
+    "ephemeral": {
+      "type": "boolean",
+      "description": "True when the event is transient and not persisted to the on-disk event log."
+    },
+    "agentId": {
+      "type": "string",
+      "description": "Sub-agent instance identifier; absent for root-agent/session-level events."
+    },
+    "type": {
+      "type": "string"
+    },
+    "data": {
+      "type": "object"
+    },
+    "raw": {
+      "type": "object",
+      "description": "copilot_local extension: the original untouched parsed JSON object."
+    }
+  },
+  "required": [
+    "type"
+  ],
+  "additionalProperties": true,
+  "catalogSource": "D:\\Github\\copilot-sdk\\nodejs\\src\\generated\\session-events.ts SessionEvent union (102 types); installed @github/copilot* CLI package schemas/session-events.schema.json may differ and is reported separately at runtime",
+  "catalogVersion": "102-types-2026-07-sdk-generated",
+  "catalog": [
+    {
+      "name": "StartEvent",
+      "type": "session.start"
+    },
+    {
+      "name": "ResumeEvent",
+      "type": "session.resume"
+    },
+    {
+      "name": "RemoteSteerableChangedEvent",
+      "type": "session.remote_steerable_changed"
+    },
+    {
+      "name": "ErrorEvent",
+      "type": "session.error"
+    },
+    {
+      "name": "IdleEvent",
+      "type": "session.idle"
+    },
+    {
+      "name": "TitleChangedEvent",
+      "type": "session.title_changed"
+    },
+    {
+      "name": "ScheduleCreatedEvent",
+      "type": "session.schedule_created"
+    },
+    {
+      "name": "ScheduleCancelledEvent",
+      "type": "session.schedule_cancelled"
+    },
+    {
+      "name": "ScheduleRearmedEvent",
+      "type": "session.schedule_rearmed"
+    },
+    {
+      "name": "AutopilotObjectiveChangedEvent",
+      "type": "session.autopilot_objective_changed"
+    },
+    {
+      "name": "InfoEvent",
+      "type": "session.info"
+    },
+    {
+      "name": "WarningEvent",
+      "type": "session.warning"
+    },
+    {
+      "name": "ModelChangeEvent",
+      "type": "session.model_change"
+    },
+    {
+      "name": "ModeChangedEvent",
+      "type": "session.mode_changed"
+    },
+    {
+      "name": "SessionLimitsChangedEvent",
+      "type": "session.session_limits_changed"
+    },
+    {
+      "name": "PermissionsChangedEvent",
+      "type": "session.permissions_changed"
+    },
+    {
+      "name": "PlanChangedEvent",
+      "type": "session.plan_changed"
+    },
+    {
+      "name": "TodosChangedEvent",
+      "type": "session.todos_changed"
+    },
+    {
+      "name": "WorkspaceFileChangedEvent",
+      "type": "session.workspace_file_changed"
+    },
+    {
+      "name": "HandoffEvent",
+      "type": "session.handoff"
+    },
+    {
+      "name": "TruncationEvent",
+      "type": "session.truncation"
+    },
+    {
+      "name": "SnapshotRewindEvent",
+      "type": "session.snapshot_rewind"
+    },
+    {
+      "name": "ShutdownEvent",
+      "type": "session.shutdown"
+    },
+    {
+      "name": "UsageCheckpointEvent",
+      "type": "session.usage_checkpoint"
+    },
+    {
+      "name": "ContextChangedEvent",
+      "type": "session.context_changed"
+    },
+    {
+      "name": "UsageInfoEvent",
+      "type": "session.usage_info"
+    },
+    {
+      "name": "CompactionStartEvent",
+      "type": "session.compaction_start"
+    },
+    {
+      "name": "CompactionCompleteEvent",
+      "type": "session.compaction_complete"
+    },
+    {
+      "name": "TaskCompleteEvent",
+      "type": "session.task_complete"
+    },
+    {
+      "name": "UserMessageEvent",
+      "type": "user.message"
+    },
+    {
+      "name": "PendingMessagesModifiedEvent",
+      "type": "pending_messages.modified"
+    },
+    {
+      "name": "AssistantTurnStartEvent",
+      "type": "assistant.turn_start"
+    },
+    {
+      "name": "AssistantIntentEvent",
+      "type": "assistant.intent"
+    },
+    {
+      "name": "AssistantReasoningEvent",
+      "type": "assistant.reasoning"
+    },
+    {
+      "name": "AssistantReasoningDeltaEvent",
+      "type": "assistant.reasoning_delta"
+    },
+    {
+      "name": "AssistantStreamingDeltaEvent",
+      "type": "assistant.streaming_delta"
+    },
+    {
+      "name": "AssistantMessageEvent",
+      "type": "assistant.message"
+    },
+    {
+      "name": "AssistantMessageStartEvent",
+      "type": "assistant.message_start"
+    },
+    {
+      "name": "AssistantMessageDeltaEvent",
+      "type": "assistant.message_delta"
+    },
+    {
+      "name": "AssistantTurnEndEvent",
+      "type": "assistant.turn_end"
+    },
+    {
+      "name": "AssistantIdleEvent",
+      "type": "assistant.idle"
+    },
+    {
+      "name": "AssistantUsageEvent",
+      "type": "assistant.usage"
+    },
+    {
+      "name": "ModelCallFailureEvent",
+      "type": "model.call_failure"
+    },
+    {
+      "name": "AbortEvent",
+      "type": "abort"
+    },
+    {
+      "name": "ToolUserRequestedEvent",
+      "type": "tool.user_requested"
+    },
+    {
+      "name": "ToolExecutionStartEvent",
+      "type": "tool.execution_start"
+    },
+    {
+      "name": "ToolExecutionPartialResultEvent",
+      "type": "tool.execution_partial_result"
+    },
+    {
+      "name": "ToolExecutionProgressEvent",
+      "type": "tool.execution_progress"
+    },
+    {
+      "name": "ToolExecutionCompleteEvent",
+      "type": "tool.execution_complete"
+    },
+    {
+      "name": "SkillInvokedEvent",
+      "type": "skill.invoked"
+    },
+    {
+      "name": "SubagentStartedEvent",
+      "type": "subagent.started"
+    },
+    {
+      "name": "SubagentCompletedEvent",
+      "type": "subagent.completed"
+    },
+    {
+      "name": "SubagentFailedEvent",
+      "type": "subagent.failed"
+    },
+    {
+      "name": "SubagentSelectedEvent",
+      "type": "subagent.selected"
+    },
+    {
+      "name": "SubagentDeselectedEvent",
+      "type": "subagent.deselected"
+    },
+    {
+      "name": "HookStartEvent",
+      "type": "hook.start"
+    },
+    {
+      "name": "HookEndEvent",
+      "type": "hook.end"
+    },
+    {
+      "name": "HookProgressEvent",
+      "type": "hook.progress"
+    },
+    {
+      "name": "BinaryAssetEvent",
+      "type": "session.binary_asset"
+    },
+    {
+      "name": "SystemMessageEvent",
+      "type": "system.message"
+    },
+    {
+      "name": "SystemNotificationEvent",
+      "type": "system.notification"
+    },
+    {
+      "name": "PermissionRequestedEvent",
+      "type": "permission.requested"
+    },
+    {
+      "name": "PermissionCompletedEvent",
+      "type": "permission.completed"
+    },
+    {
+      "name": "UserInputRequestedEvent",
+      "type": "user_input.requested"
+    },
+    {
+      "name": "UserInputCompletedEvent",
+      "type": "user_input.completed"
+    },
+    {
+      "name": "ElicitationRequestedEvent",
+      "type": "elicitation.requested"
+    },
+    {
+      "name": "ElicitationCompletedEvent",
+      "type": "elicitation.completed"
+    },
+    {
+      "name": "SamplingRequestedEvent",
+      "type": "sampling.requested"
+    },
+    {
+      "name": "SamplingCompletedEvent",
+      "type": "sampling.completed"
+    },
+    {
+      "name": "McpOauthRequiredEvent",
+      "type": "mcp.oauth_required"
+    },
+    {
+      "name": "McpOauthCompletedEvent",
+      "type": "mcp.oauth_completed"
+    },
+    {
+      "name": "McpHeadersRefreshRequiredEvent",
+      "type": "mcp.headers_refresh_required"
+    },
+    {
+      "name": "McpHeadersRefreshCompletedEvent",
+      "type": "mcp.headers_refresh_completed"
+    },
+    {
+      "name": "CustomNotificationEvent",
+      "type": "session.custom_notification"
+    },
+    {
+      "name": "ExternalToolRequestedEvent",
+      "type": "external_tool.requested"
+    },
+    {
+      "name": "ExternalToolCompletedEvent",
+      "type": "external_tool.completed"
+    },
+    {
+      "name": "CommandQueuedEvent",
+      "type": "command.queued"
+    },
+    {
+      "name": "CommandExecuteEvent",
+      "type": "command.execute"
+    },
+    {
+      "name": "CommandCompletedEvent",
+      "type": "command.completed"
+    },
+    {
+      "name": "AutoModeSwitchRequestedEvent",
+      "type": "auto_mode_switch.requested"
+    },
+    {
+      "name": "AutoModeSwitchCompletedEvent",
+      "type": "auto_mode_switch.completed"
+    },
+    {
+      "name": "SessionLimitsExhaustedRequestedEvent",
+      "type": "session_limits_exhausted.requested"
+    },
+    {
+      "name": "SessionLimitsExhaustedCompletedEvent",
+      "type": "session_limits_exhausted.completed"
+    },
+    {
+      "name": "CommandsChangedEvent",
+      "type": "commands.changed"
+    },
+    {
+      "name": "CapabilitiesChangedEvent",
+      "type": "capabilities.changed"
+    },
+    {
+      "name": "ExitPlanModeRequestedEvent",
+      "type": "exit_plan_mode.requested"
+    },
+    {
+      "name": "ExitPlanModeCompletedEvent",
+      "type": "exit_plan_mode.completed"
+    },
+    {
+      "name": "ToolsUpdatedEvent",
+      "type": "session.tools_updated"
+    },
+    {
+      "name": "BackgroundTasksChangedEvent",
+      "type": "session.background_tasks_changed"
+    },
+    {
+      "name": "SkillsLoadedEvent",
+      "type": "session.skills_loaded"
+    },
+    {
+      "name": "CustomAgentsUpdatedEvent",
+      "type": "session.custom_agents_updated"
+    },
+    {
+      "name": "McpServersLoadedEvent",
+      "type": "session.mcp_servers_loaded"
+    },
+    {
+      "name": "McpServerStatusChangedEvent",
+      "type": "session.mcp_server_status_changed"
+    },
+    {
+      "name": "ExtensionsLoadedEvent",
+      "type": "session.extensions_loaded"
+    },
+    {
+      "name": "CanvasOpenedEvent",
+      "type": "session.canvas.opened"
+    },
+    {
+      "name": "CanvasRegistryChangedEvent",
+      "type": "session.canvas.registry_changed"
+    },
+    {
+      "name": "CanvasClosedEvent",
+      "type": "session.canvas.closed"
+    },
+    {
+      "name": "CanvasUnavailableEvent",
+      "type": "session.canvas.unavailable"
+    },
+    {
+      "name": "CanvasRecordedEvent",
+      "type": "session.canvas.recorded"
+    },
+    {
+      "name": "CanvasRemovedEvent",
+      "type": "session.canvas.removed"
+    },
+    {
+      "name": "ExtensionsAttachmentsPushedEvent",
+      "type": "session.extensions.attachments_pushed"
+    },
+    {
+      "name": "McpAppToolCallCompleteEvent",
+      "type": "mcp_app.tool_call_complete"
+    }
+  ]
+}

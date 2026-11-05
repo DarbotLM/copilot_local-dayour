@@ -1,0 +1,371 @@
+{
+  "name": "hermes-agent-copilot-local-integration",
+  "version": 1,
+  "sourceRepository": "D:\\Github\\copilot_local",
+  "targetRepository": "D:\\Github\\hermes-agent",
+  "goal": "Build a complete, production-safe copilot_local integration for Hermes Agent that reuses copilot-local-adapter's SDK-compatible config lowering, MCP object config bridge, tool schema bridge, custom-agent/Claude-agent adapters, skill registry, auth/model helpers, and parser/event coverage APIs.",
+  "context": {
+    "hermesEntryPoints": [
+      "run_agent.py",
+      "cli.py",
+      "hermes_cli/main.py",
+      "agent/copilot_acp_client.py",
+      "hermes_cli/copilot_auth.py",
+      "hermes_cli/mcp_config.py",
+      "tools/registry.py",
+      "tools/mcp_tool.py",
+      "agent/skill_commands.py",
+      "tools/skills_tool.py",
+      "acp_adapter/"
+    ],
+    "copilotLocalSurfaces": [
+      "src/index.js: runCopilotLocal, buildCopilotArgs, buildCopilotSdkArgs, buildCopilotEnv",
+      "src/sdkConfig.js: lowerSdkSessionConfig, materializeCustomAgentsDirectory, materializeSkillsDirectory",
+      "src/mcpConfig.js: writeTempMcpConfigFile, mergeMcpServerMaps",
+      "src/tools.js: defineTool, toJsonSchema, createToolExecutionBridge",
+      "src/customAgents.js: loadAllCustomAgents, parseCustomAgentFile, selectActiveAgent",
+      "src/claudeAgentAdapter.js: loadClaudeAgentsFromDirectory, adaptClaudeSkillToAgent",
+      "src/skills.js: loadSkillsFromDirectories, applyDisabledSkills, filterEnabledSkills",
+      "src/eventSchema.js: checkParserCoverage, formatCoverageReport",
+      "src/schema.js and schemas/*.json: machine-readable contracts"
+    ],
+    "hermesValidation": {
+      "python": "From D:\\Github\\hermes-agent: activate the repo venv before running Python. AGENTS.md says use scripts/run_tests.sh instead of direct pytest.",
+      "tui": "From D:\\Github\\hermes-agent\\ui-tui: npm run type-check, npm run build, npm run lint where relevant.",
+      "copilotLocal": "From D:\\Github\\copilot_local: npm run check, npm test, and npm run build from website when website docs change."
+    }
+  },
+  "tasks": [
+    {
+      "id": "HCL-001",
+      "title": "Map Hermes integration boundaries",
+      "priority": 1,
+      "status": "pending",
+      "dependsOn": [],
+      "relatedHermesPaths": [
+        "run_agent.py",
+        "model_tools.py",
+        "tools/registry.py",
+        "agent/copilot_acp_client.py",
+        "hermes_cli/copilot_auth.py",
+        "hermes_cli/mcp_config.py",
+        "hermes_cli/config.py"
+      ],
+      "steps": [
+        "Inventory current Hermes Copilot behavior in hermes_cli/copilot_auth.py and agent/copilot_acp_client.py.",
+        "Document which mode should use local Copilot CLI JSONL (`runCopilotLocal`) versus existing ACP (`copilot --acp`).",
+        "Define a minimal adapter boundary so Hermes can select a `copilot_local` backend without touching unrelated model providers.",
+        "Decide whether D:\\Github\\copilot_local is consumed as a local file dependency, package tarball, or copied integration module during the first implementation pass."
+      ],
+      "acceptanceCriteria": [
+        "A short design note exists in this folder as JSON, not markdown, with the chosen boundary and dependency strategy.",
+        "No Hermes runtime code changes are made before the boundary is agreed and reflected in tests."
+      ]
+    },
+    {
+      "id": "HCL-002",
+      "title": "Add a Hermes-side copilot_local adapter entry",
+      "priority": 2,
+      "status": "pending",
+      "dependsOn": [
+        "HCL-001"
+      ],
+      "relatedHermesPaths": [
+        "agent/copilot_acp_client.py",
+        "hermes_cli/model_switch.py",
+        "hermes_cli/models.py",
+        "hermes_cli/config.py",
+        "tests/hermes_cli/test_model_switch_copilot_api_mode.py"
+      ],
+      "steps": [
+        "Add a `copilot_local` provider/backend option to Hermes config/model selection without removing existing Copilot ACP behavior.",
+        "Expose config keys for Copilot CLI command path, model, agent name, reasoning effort, context tier, timeout, and permission defaults.",
+        "Keep secret/token resolution delegated to existing hermes_cli/copilot_auth.py unless the new Node adapter is explicitly asked to resolve tokens.",
+        "Add tests proving `hermes model` or equivalent config paths can select `copilot_local` and persist/reload it."
+      ],
+      "acceptanceCriteria": [
+        "Hermes can store a `copilot_local` model/backend choice.",
+        "Existing Copilot API/ACP tests continue to pass.",
+        "No default provider behavior changes for existing users."
+      ]
+    },
+    {
+      "id": "HCL-003",
+      "title": "Build the Python-to-Node invocation bridge",
+      "priority": 3,
+      "status": "pending",
+      "dependsOn": [
+        "HCL-002"
+      ],
+      "relatedHermesPaths": [
+        "agent/copilot_acp_client.py",
+        "run_agent.py",
+        "tests/run_agent/test_run_agent.py",
+        "tests/hermes_cli/test_copilot_auth.py"
+      ],
+      "steps": [
+        "Create a small Node runner script under hermes-agent or invoke copilot-local-adapter directly if installed as a local package.",
+        "Accept a serialized SessionConfig-like JSON payload from Python and call buildCopilotSdkArgs/runCopilotLocal.",
+        "Return JSON output with summary, errorMessage, usage, model, sessionId, and parsed event metadata.",
+        "Use spawn/argv arrays only, never shell-joined command strings.",
+        "Guarantee cleanup() runs after each invocation, including error paths, so temp MCP/agent/skill files are removed."
+      ],
+      "acceptanceCriteria": [
+        "A Python unit test invokes the bridge with a fake command or fixture and observes a normalized result.",
+        "Cleanup is covered by a test that forces a failure after temp-file materialization.",
+        "No tokens or MCP secrets are logged in test output."
+      ]
+    },
+    {
+      "id": "HCL-004",
+      "title": "Translate Hermes tool registry into copilot_local tool definitions",
+      "priority": 4,
+      "status": "pending",
+      "dependsOn": [
+        "HCL-003"
+      ],
+      "relatedHermesPaths": [
+        "tools/registry.py",
+        "model_tools.py",
+        "tools/*.py",
+        "tests/tools/"
+      ],
+      "steps": [
+        "Map Hermes ToolEntry schema/handler metadata from tools/registry.py into copilot-local-adapter ToolDefinition-compatible JSON.",
+        "Define a policy for local handler execution: direct Python callback is impossible from Copilot CLI, so expose Hermes tools via MCP or a thin local stdio server rather than trying to call Python functions from Node in-process.",
+        "Use copilot-local-adapter's defineTool/toJsonSchema shapes as the machine-readable contract.",
+        "Add a compatibility test for representative tools: file read/write/search, terminal, MCP dynamic tools, and delegate/subagent tools."
+      ],
+      "acceptanceCriteria": [
+        "Tool schemas are serializable to JSON Schema without losing required parameters.",
+        "Dangerous tools still route through existing Hermes approval logic.",
+        "The integration does not bypass tools/approval.py or platform-specific tool restrictions."
+      ]
+    },
+    {
+      "id": "HCL-005",
+      "title": "Bridge Hermes MCP configuration into SDK-style mcpServers",
+      "priority": 5,
+      "status": "pending",
+      "dependsOn": [
+        "HCL-003"
+      ],
+      "relatedHermesPaths": [
+        "hermes_cli/mcp_config.py",
+        "tools/mcp_tool.py",
+        "tests/hermes_cli/test_mcp_config.py",
+        "tests/tools/test_mcp_tool.py"
+      ],
+      "steps": [
+        "Translate ~/.hermes/config.yaml `mcp_servers` entries into the copilot-local-adapter MCPServerConfig object shape.",
+        "Normalize local/stdio/http/sse server variants and per-server tool allow lists.",
+        "Preserve secrets only in temp config files and verify cleanup after run.",
+        "Add regression tests for server names like `__proto__`, path-like names, disabled servers, and env/header redaction."
+      ],
+      "acceptanceCriteria": [
+        "MCP configs load into mcpServers and write to `--additional-mcp-config @path` through copilot_local.",
+        "Existing Hermes MCP CLI tests still pass.",
+        "Temp MCP JSON never remains after failed bridge calls."
+      ]
+    },
+    {
+      "id": "HCL-006",
+      "title": "Bridge Hermes skills into copilot_local skillDirectories",
+      "priority": 6,
+      "status": "pending",
+      "dependsOn": [
+        "HCL-003"
+      ],
+      "relatedHermesPaths": [
+        "skills/",
+        "optional-skills/",
+        "agent/skill_utils.py",
+        "agent/skill_commands.py",
+        "tools/skills_tool.py",
+        "tools/skills_sync.py",
+        "tests/agent/test_skill_commands.py",
+        "tests/tools/test_skills_tool.py"
+      ],
+      "steps": [
+        "Catalog Hermes skill roots and identify which are already Agent Skills SKILL.md-compatible.",
+        "Map enabled skill roots to copilot-local-adapter `skillDirectories` and disabled skills to `disabledSkills`.",
+        "Preserve Hermes skill guards, size limits, and traversal checks.",
+        "Adapt `context: fork` skills to custom agents via adaptClaudeSkillToAgent where appropriate."
+      ],
+      "acceptanceCriteria": [
+        "Enabled Hermes skills appear in copilot_local materialized .agents/skills output.",
+        "Disabled Hermes skills are not materialized.",
+        "Path traversal and size-limit tests continue to pass."
+      ]
+    },
+    {
+      "id": "HCL-007",
+      "title": "Bridge Hermes agents and subagents into CustomAgentConfig",
+      "priority": 7,
+      "status": "pending",
+      "dependsOn": [
+        "HCL-003",
+        "HCL-006"
+      ],
+      "relatedHermesPaths": [
+        "tools/delegate_tool.py",
+        "tools/mixture_of_agents_tool.py",
+        "agent/skill_commands.py",
+        "tests/agent/test_subagent_progress.py",
+        "tests/tools/test_mixture_of_agents_tool.py"
+      ],
+      "steps": [
+        "Identify Hermes subagent/delegate definitions and map each to CustomAgentConfig fields: name, description, tools, prompt, skills, mcpServers, infer/userInvocable.",
+        "Support GitHub `.agent.md` and Claude `.claude/agents/*.md` definitions through copilot-local-adapter loaders.",
+        "Decide how Hermes personalities map to Copilot custom agents versus system prompt sections.",
+        "Add tests for selecting `agent` in SessionConfig and reporting a clear error when a named agent is missing."
+      ],
+      "acceptanceCriteria": [
+        "Hermes can select a Copilot custom agent by name.",
+        "Agent-specific tool restrictions survive the translation.",
+        "Existing Hermes delegate/subagent tests continue to pass."
+      ]
+    },
+    {
+      "id": "HCL-008",
+      "title": "Wire run lifecycle, streaming, and parser events into Hermes sessions",
+      "priority": 8,
+      "status": "pending",
+      "dependsOn": [
+        "HCL-003",
+        "HCL-004",
+        "HCL-005",
+        "HCL-006",
+        "HCL-007"
+      ],
+      "relatedHermesPaths": [
+        "run_agent.py",
+        "hermes_state.py",
+        "agent/trajectory.py",
+        "gateway/session.py",
+        "tui_gateway/server.py"
+      ],
+      "steps": [
+        "Map parseCopilotJsonl result fields into Hermes session records: summary, usage, premiumRequests, sessionId, model, tools, skills, mcpServers, codeChanges.",
+        "Decide how JSONL event collections should be shown in CLI/TUI/gateway progress displays.",
+        "Persist Copilot session IDs only when resume/continue behavior is enabled by config.",
+        "Use eventSchema.checkParserCoverage output as an integration diagnostic, not as a runtime blocker."
+      ],
+      "acceptanceCriteria": [
+        "Hermes sessions show Copilot response summaries and usage metadata.",
+        "Tool events are visible enough for debugging without flooding normal chat output.",
+        "Stale Copilot sessions trigger clearSession handling and do not loop forever."
+      ]
+    },
+    {
+      "id": "HCL-009",
+      "title": "Add CLI and gateway controls",
+      "priority": 9,
+      "status": "pending",
+      "dependsOn": [
+        "HCL-008"
+      ],
+      "relatedHermesPaths": [
+        "hermes_cli/main.py",
+        "hermes_cli/commands.py",
+        "hermes_cli/model_switch.py",
+        "gateway/run.py",
+        "gateway/platforms/",
+        "ui-tui/src/app/"
+      ],
+      "steps": [
+        "Add user-facing commands/config for enabling copilot_local, selecting a custom agent, toggling permission defaults, and showing parser coverage diagnostics.",
+        "Expose the same controls through CLI, TUI, and gateway surfaces where Hermes already shares slash-command behavior.",
+        "Keep existing `/model`, `/skills`, `/tools`, `/mcp` flows compatible with the new backend."
+      ],
+      "acceptanceCriteria": [
+        "A user can enable copilot_local from Hermes CLI without editing config files manually.",
+        "Gateway/TUI paths can display the active backend and custom agent name.",
+        "No platform-specific gateway behavior regresses."
+      ]
+    },
+    {
+      "id": "HCL-010",
+      "title": "Security, cleanup, and redaction hardening",
+      "priority": 10,
+      "status": "pending",
+      "dependsOn": [
+        "HCL-008",
+        "HCL-009"
+      ],
+      "relatedHermesPaths": [
+        "hermes_cli/copilot_auth.py",
+        "hermes_cli/config.py",
+        "tools/approval.py",
+        "tools/mcp_oauth_manager.py",
+        "tests/tools/test_mcp_oauth*.py",
+        "tests/hermes_cli/test_copilot_auth.py"
+      ],
+      "steps": [
+        "Audit every path where API keys, Copilot tokens, MCP headers/env, and temp config paths can appear.",
+        "Ensure every bridge invocation uses try/finally cleanup around copilot-local-adapter cleanup().",
+        "Verify temp file creation cannot escape intended directories and cannot overwrite user-authored agent/skill files unless explicitly opted in.",
+        "Confirm subprocess invocation uses argv arrays and shell=false semantics on both Python and Node sides."
+      ],
+      "acceptanceCriteria": [
+        "Tests cover cleanup after successful run, failed run, and partial materialization failure.",
+        "Logs redact tokens and MCP Authorization headers.",
+        "Security review finds no high-confidence path traversal, injection, or credential-leak issue."
+      ]
+    },
+    {
+      "id": "HCL-011",
+      "title": "End-to-end smoke and regression validation",
+      "priority": 11,
+      "status": "pending",
+      "dependsOn": [
+        "HCL-010"
+      ],
+      "relatedHermesPaths": [
+        "tests/",
+        "ui-tui/",
+        "website/",
+        "docs/"
+      ],
+      "steps": [
+        "Add hermes-agent tests using the repository wrapper: scripts/run_tests.sh with targeted test selectors first, then broader suite as needed.",
+        "Run copilot_local validation from D:\\Github\\copilot_local: npm run check and npm test.",
+        "Run website builds only when docs/website content changes.",
+        "Record manual smoke steps for `hermes model`, a simple prompt, MCP tool availability, skill preload, and custom agent selection."
+      ],
+      "acceptanceCriteria": [
+        "Targeted Hermes tests pass through scripts/run_tests.sh.",
+        "copilot_local npm run check and npm test pass.",
+        "Any changed website/docs build successfully.",
+        "Manual smoke checklist is completed before release."
+      ]
+    },
+    {
+      "id": "HCL-012",
+      "title": "Rollout and documentation",
+      "priority": 12,
+      "status": "pending",
+      "dependsOn": [
+        "HCL-011"
+      ],
+      "relatedHermesPaths": [
+        "README.md",
+        "docs/",
+        "website/",
+        ".env.example",
+        "cli-config.yaml.example"
+      ],
+      "steps": [
+        "Document the copilot_local backend, prerequisites (`copilot login`, optional gh auth), supported config keys, and limitations versus ACP.",
+        "Document how Hermes MCP/skills/custom agents map into copilot_local SessionConfig.",
+        "Add troubleshooting for missing Copilot CLI, stale session IDs, unsupported classic ghp_ tokens, MCP startup failures, and disabled skills.",
+        "Add migration guidance for users already using Hermes Copilot ACP mode."
+      ],
+      "acceptanceCriteria": [
+        "Docs include a minimal working config example.",
+        "Docs distinguish Copilot ACP mode from copilot_local JSONL CLI mode.",
+        "No secrets or user-specific paths are committed in examples."
+      ]
+    }
+  ]
+}

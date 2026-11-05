@@ -1,0 +1,104 @@
+{
+  "name": "clippyclaw-copilot-local-integration",
+  "version": 1,
+  "sourceRepository": "D:\\Github\\copilot_local",
+  "targetRepository": "D:\\Github\\clippyclaw",
+  "objectModel": {
+    "copilotLocalModule": "src/objectModel.js",
+    "inspiration": "D:\\Github\\clippyclaw\\tools\\clippy-om",
+    "currentState": "copilot_local now has a complete public copilot-sdk object-model catalog plus graph/JSON/diagnostic projections (schema-backed coverage remains partial and is reported by getObjectModelCoverage()).",
+    "sourceRepoDirty": true
+  },
+  "tasks": [
+    {
+      "id": "CCL-000",
+      "title": "Resolve copilot_local contract drift",
+      "priority": 0,
+      "status": "pending",
+      "steps": [
+        "Compare this repo's JSONL contract with clippyclaw/docs/architecture/adr/0002-copilot-local-adapter.md and the historical Paperclip adapter contract.",
+        "Decide which `copilot_local` contract is canonical before wiring ClippyClaw runtime code.",
+        "Record whether the target transport is JSONL batch mode, ACP live/session mode, or both as separate runtimes."
+      ],
+      "acceptanceCriteria": [
+        "A written decision exists before implementation.",
+        "No consumer code relies on a `copilot_local` name with ambiguous behavior."
+      ]
+    },
+    {
+      "id": "CCL-001",
+      "title": "Align copilot_local object model with clippy-om registry patterns",
+      "priority": 1,
+      "status": "pending",
+      "steps": [
+        "Compare src/objectModel.js domains with tools/clippy-om/src/registry/domains/*.ts.",
+        "Add any ClippyClaw provider/session/MCP/permissions domain aliases required by object-model/canonical-names.json.",
+        "Expose object-model coverage, graph, JSON projection, and diagnostics in a form ClippyClaw tooling can consume without importing Electron/runtime-only modules."
+      ],
+      "acceptanceCriteria": [
+        "ClippyClaw can read copilot_local object-model entries as plain JSON-compatible data.",
+        "No Electron-only modules are imported by copilot_local."
+      ]
+    },
+    {
+      "id": "CCL-002",
+      "title": "Map ClippyClaw Copilot provider settings into copilot_local RunOptions",
+      "priority": 2,
+      "status": "pending",
+      "steps": [
+        "Map ClippyClaw Copilot provider fields to buildCopilotSdkArgs SessionConfig fields: model, reasoningEffort, context, provider, mcpServers, customAgents, skillDirectories, disabledSkills, and agent.",
+        "Preserve user secrets in ClippyClaw secure storage and pass only runtime env values to copilot_local.",
+        "Add a compatibility shim so ClippyClaw can choose Copilot CLI JSONL mode versus ACP mode explicitly."
+      ],
+      "acceptanceCriteria": [
+        "A ClippyClaw session can build a copilot_local SessionConfig without custom string concatenation.",
+        "BYOK provider fields include COPILOT_PROVIDER_AZURE_API_VERSION when configured."
+      ]
+    },
+    {
+      "id": "CCL-003",
+      "title": "Bridge ClippyClaw MCP registry into copilot_local mcpServers",
+      "priority": 3,
+      "status": "pending",
+      "steps": [
+        "Translate ClippyClaw MCP server records into MCPServerConfig values.",
+        "Preserve per-server tool allow-lists and disable lists.",
+        "Use writeTempMcpConfigFile through buildCopilotSdkArgs so --additional-mcp-config receives @<path>."
+      ],
+      "acceptanceCriteria": [
+        "MCP configs with headers/env are cleaned up after every run.",
+        "Server names are treated as data and never as file path segments."
+      ]
+    },
+    {
+      "id": "CCL-004",
+      "title": "Bridge ClippyClaw skills and agents",
+      "priority": 4,
+      "status": "pending",
+      "steps": [
+        "Load .github/agents/*.agent.md and .claude/agents/**/*.md through copilot_local custom-agent loaders.",
+        "Load SKILL.md roots through loadSkillsFromDirectories and enforce disabledSkills.",
+        "Map Agent Skills with context: fork to CustomAgentConfig via adaptClaudeSkillToAgent."
+      ],
+      "acceptanceCriteria": [
+        "ClippyClaw can select a Copilot custom agent by name.",
+        "Agent-specific MCP/skill/tool restrictions survive translation."
+      ]
+    },
+    {
+      "id": "CCL-005",
+      "title": "Validate with ClippyClaw toolchain",
+      "priority": 5,
+      "status": "pending",
+      "steps": [
+        "Run relevant ClippyClaw type/lint/test commands for touched packages.",
+        "Run copilot_local npm run check and npm test.",
+        "Run ClippyClaw production build only when runtime integration code is modified."
+      ],
+      "acceptanceCriteria": [
+        "No dev/debug build artifacts are used for validation.",
+        "No secrets are printed in logs or persisted in generated artifacts."
+      ]
+    }
+  ]
+}

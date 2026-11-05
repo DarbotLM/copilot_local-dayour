@@ -1,0 +1,94 @@
+{
+  "name": "clippy-acp-copilot-local-integration",
+  "version": 1,
+  "sourceRepository": "D:\\Github\\copilot_local",
+  "targetRepository": "D:\\Github\\clippyclaw\\tools\\clippy-acp",
+  "context": {
+    "sourceRepoDirty": true,
+    "transportScope": "Existing clippy-acp uses live ACP (`copilot --acp`). copilot_local currently provides JSONL batch mode. Treat these as separate runtimes until a live/session transport is explicitly designed.",
+    "runtime": "clippy-acp drives claude-agent-acp or copilot --acp and persists markdown sessions under ~/.clippy-acp/sessions.",
+    "keyFiles": [
+      "src/types.ts",
+      "src/runtimes/copilot.ts",
+      "src/runtimes/claude.ts",
+      "src/permission-policy.ts",
+      "src/session-renderer.ts",
+      "skill/SKILL.md"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "ACP-001",
+      "title": "Define ACP versus JSONL mode boundary",
+      "priority": 1,
+      "status": "pending",
+      "steps": [
+        "Keep existing ACP runtime behavior intact for long-lived interactive ACP sessions.",
+        "Add an explicit copilot_local JSONL runtime option for short-lived scripted runs that benefit from parseCopilotJsonl and buildCopilotSdkArgs.",
+        "Document when callers should use ACP mode versus copilot_local JSONL mode."
+      ],
+      "acceptanceCriteria": [
+        "defaultRuntime remains backward compatible.",
+        "New runtime choice is explicit and test-covered."
+      ]
+    },
+    {
+      "id": "ACP-002",
+      "title": "Map clippy-acp session records to copilot_local ParsedResult",
+      "priority": 2,
+      "status": "pending",
+      "steps": [
+        "Map ParsedResult.summary to Turn.responseText.",
+        "Map ParsedResult.sessionId/model/usage to SessionRecord metadata/frontmatter.",
+        "Preserve tool/session/skill/MCP event summaries for session-renderer output."
+      ],
+      "acceptanceCriteria": [
+        "clippy-acp show renders copilot_local JSONL sessions with the same shape as ACP sessions.",
+        "usageOutputTokens remains populated when available."
+      ]
+    },
+    {
+      "id": "ACP-003",
+      "title": "Integrate permission profiles",
+      "priority": 3,
+      "status": "pending",
+      "steps": [
+        "Translate review/default PermissionProfileName into buildCopilotArgs allowTools/denyTools/availableTools/excludedTools.",
+        "Ensure review profile deny rules still block PR writes, gh auth token, and direct GitHub API curl equivalents.",
+        "Add regression tests for denied commands and denied MCP namespaced tools."
+      ],
+      "acceptanceCriteria": [
+        "Permission profile semantics match the ACP runtime.",
+        "No permission bypass through --allow-all-tools defaults."
+      ]
+    },
+    {
+      "id": "ACP-004",
+      "title": "Expose copilot-sdk object model diagnostics",
+      "priority": 4,
+      "status": "pending",
+      "steps": [
+        "Add a diagnostic command or status field that can print formatObjectModelCoverage, getObjectModelDiagnostics, and formatCoverageReport.",
+        "Use diagnostics only for operator insight, not as a hard runtime dependency."
+      ],
+      "acceptanceCriteria": [
+        "Status output can show whether the public SDK object catalog is complete and whether schema-backed coverage is partial."
+      ]
+    },
+    {
+      "id": "ACP-005",
+      "title": "Validate clippy-acp integration",
+      "priority": 5,
+      "status": "pending",
+      "steps": [
+        "Run pnpm tools:test for clippy-acp-related projects.",
+        "Run pnpm tools:typecheck for tools/ tsconfigs.",
+        "Run copilot_local npm run check and npm test after integration changes."
+      ],
+      "acceptanceCriteria": [
+        "Detached, blocking, resume, wait, status, and show flows continue to work.",
+        "No stale running markers remain after failure paths."
+      ]
+    }
+  ]
+}

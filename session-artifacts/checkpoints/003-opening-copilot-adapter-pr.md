@@ -1,3 +1,7 @@
+> **Archived historical artifact** (see `session-artifacts/checkpoints/index.md` and
+> `docs/SESSION_RECONSTRUCTION.md`): raw session checkpoint about the separate `D:\Github\paperclip` repo, not
+> this standalone package's current state. The PR described here was never opened from this repository.
+
 <overview>
 User wants a first-class GitHub Copilot model provider for Paperclip (D:\Github\paperclip), built and validated against the local copilot-sdk repo (D:\Github\copilot-sdk). The `copilot_local` adapter has been built, registered, smoke-tested, and is now powering 9 live agents in the user's running Paperclip instance. Final task: review all changes, switch `gh auth` to `dayour`, and open a PR from `dayour`'s fork to upstream `paperclipai/paperclip` ("From Clippy, for Paperclip, for Clippy").
 </overview>

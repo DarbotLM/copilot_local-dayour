@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://copilot-local-adapter/schemas/provider-config.schema.json",
+  "title": "ProviderConfig",
+  "description": "SDK-shaped BYOK provider configuration (copilot-sdk nodejs/src/types.ts ProviderConfig), plus the copilot_local-specific flattened fields it lowers to (COPILOT_PROVIDER_* environment variables set by buildCopilotEnv in src/index.js).",
+  "type": "object",
+  "properties": {
+    "type": { "type": "string", "enum": ["openai", "azure", "anthropic"], "description": "Defaults to \"openai\"." },
+    "wireApi": { "type": "string", "enum": ["completions", "responses"], "description": "openai/azure only; defaults to \"completions\"." },
+    "baseUrl": { "type": "string", "description": "API endpoint URL." },
+    "apiKey": { "type": "string" },
+    "bearerToken": { "type": "string", "description": "Takes precedence over apiKey when both are set." },
+    "azure": {
+      "type": "object",
+      "properties": { "apiVersion": { "type": "string", "description": "Copilot CLI default is versionless v1 (per `copilot help providers`); copilot-sdk's in-process Azure client instead defaults to \"2024-10-21\" -- set this explicitly rather than relying on either default." } }
+    },
+    "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+    "transport": { "type": "string", "description": "copilot_local extension -> providerTransport / COPILOT_PROVIDER_TRANSPORT." },
+    "modelId": { "type": "string", "description": "copilot_local extension -> providerModelId / COPILOT_PROVIDER_MODEL_ID." },
+    "wireModel": { "type": "string", "description": "copilot_local extension -> providerWireModel / COPILOT_PROVIDER_WIRE_MODEL." },
+    "maxPromptTokens": { "type": "number", "description": "copilot_local extension -> providerMaxPromptTokens / COPILOT_PROVIDER_MAX_PROMPT_TOKENS." },
+    "maxOutputTokens": { "type": "number", "description": "copilot_local extension -> providerMaxOutputTokens / COPILOT_PROVIDER_MAX_OUTPUT_TOKENS." }
+  },
+  "required": ["baseUrl"],
+  "additionalProperties": true
+}

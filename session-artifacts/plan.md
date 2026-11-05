@@ -1,3 +1,9 @@
+> **Archived historical artifact.** This is the original planning note recovered from the Paperclip
+> `copilot_local` session (see `docs/SESSION_RECONSTRUCTION.md`). It describes work against the separate
+> `D:\Github\paperclip` repository and predates this standalone `copilot-local-adapter` package; it does not
+> describe the current repo's implementation or status. Kept for provenance only -- see the root `README.md`
+> and `docs/SPEC.md` for the current, accurate contract.
+
 Problem: add a built-in dedicated Paperclip adapter for GitHub Copilot CLI, register it across server/UI/CLI, and validate that it can run against D:\Github\copilot-sdk.
 
 Approach:

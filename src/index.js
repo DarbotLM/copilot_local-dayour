@@ -3,6 +3,7 @@ import { access, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { isCopilotStaleSessionError, parseCopilotJsonl } from "./parse.js";
 import { DEFAULT_COPILOT_LOCAL_MODEL, listCopilotLocalModels } from "./models.js";
+import { lowerSdkSessionConfig } from "./sdkConfig.js";
 
 const PROVIDER_ENV_OPTIONS = {
   providerBaseUrl: "COPILOT_PROVIDER_BASE_URL",
@@ -11,6 +12,7 @@ const PROVIDER_ENV_OPTIONS = {
   providerBearerToken: "COPILOT_PROVIDER_BEARER_TOKEN",
   providerWireApi: "COPILOT_PROVIDER_WIRE_API",
   providerTransport: "COPILOT_PROVIDER_TRANSPORT",
+  providerAzureApiVersion: "COPILOT_PROVIDER_AZURE_API_VERSION",
   providerModelId: "COPILOT_PROVIDER_MODEL_ID",
   providerWireModel: "COPILOT_PROVIDER_WIRE_MODEL",
   providerMaxPromptTokens: "COPILOT_PROVIDER_MAX_PROMPT_TOKENS",
@@ -70,7 +72,7 @@ function envString(value) {
   return String(value);
 }
 
-function buildCopilotEnv(options = {}) {
+export function buildCopilotEnv(options = {}) {
   const env = { ...(options.env ?? {}) };
   for (const [optionName, envName] of Object.entries(PROVIDER_ENV_OPTIONS)) {
     const value = options[optionName];
@@ -105,6 +107,7 @@ export function buildCopilotArgs(options = {}) {
   if (options.autopilot === true) args.push("--autopilot");
   if (options.allowAllTools !== false) args.push("--allow-all-tools");
   pushFlagValue(args, "--model", options.model);
+  pushFlagValue(args, "--agent", options.agent);
   pushFlagValue(args, "--context", options.context);
   if (options.resumeSessionId === true) {
     args.push("--resume");
@@ -244,6 +247,26 @@ export async function runCopilotLocal(options) {
   return buildResult({ command, args, cwd, proc, parsed, options, clearSession });
 }
 
+/**
+ * SDK-compatible config translator: accepts a copilot-sdk-style SessionConfig (see
+ * D:\Github\copilot-sdk\nodejs\src\types.ts) and lowers it to Copilot CLI args/env/config files.
+ * The actual field-by-field lowering and any on-disk materialization (temp MCP config JSON,
+ * temp .github/agents/NAME.agent.md files, temp .agents/skills/NAME/SKILL.md files) happens in
+ * src/sdkConfig.js's lowerSdkSessionConfig; this wrapper turns the resulting RunOptions-shaped
+ * object into real CLI args/env using this module's own buildCopilotArgs/buildCopilotEnv (kept
+ * here, rather than in sdkConfig.js, to avoid a circular import between the two modules).
+ *
+ * Returns `{ runOptions, args, env, tempPaths, warnings, cleanup }`. Callers that materialized any
+ * temp files/directories (i.e. `tempPaths.*` is non-null) should call `cleanup()` after the
+ * spawned `copilot` process exits.
+ */
+export async function buildCopilotSdkArgs(sessionConfig, options = {}) {
+  const lowered = await lowerSdkSessionConfig(sessionConfig, options);
+  const args = buildCopilotArgs(lowered.runOptions);
+  const env = buildCopilotEnv(lowered.runOptions);
+  return { ...lowered, args, env };
+}
+
 export function createCopilotLocalAdapter(defaults = {}) {
   return {
     type: "copilot_local",
@@ -281,3 +304,89 @@ export {
   copilotLogin as runCopilotLogin,
   copilotLogin as runLogin
 } from "./login.js";
+export {
+  SCHEMAS,
+  SESSION_EVENT_CATALOG,
+  SESSION_EVENT_TYPES,
+  assertValid,
+  getDefinition,
+  getSchema,
+  validate,
+  validateNamed
+} from "./schema.js";
+export {
+  buildMcpServersConfigFile,
+  cleanupTempMcpConfigFile,
+  mergeMcpServerMaps,
+  normalizeMcpServerConfig,
+  writeTempMcpConfigFile
+} from "./mcpConfig.js";
+export { createToolExecutionBridge, defineTool, toJsonSchema } from "./tools.js";
+export {
+  getUserCustomAgentsDirectory,
+  loadAllCustomAgents,
+  loadCustomAgentsFromDirectory,
+  normalizeCustomAgentFrontmatter,
+  normalizeToolList,
+  normalizeToolName,
+  parseCustomAgentFile,
+  parseFrontmatter as parseCustomAgentFrontmatter,
+  resolveInferSettings,
+  selectActiveAgent
+} from "./customAgents.js";
+export {
+  adaptClaudeSkillToAgent,
+  loadClaudeAgentsFromDirectory,
+  parseClaudeSubagentFile,
+  parseClaudeSubagentFrontmatter
+} from "./claudeAgentAdapter.js";
+export {
+  applyDisabledSkills,
+  deduplicateSkillsByName,
+  filterEnabledSkills,
+  loadSkillsFromDirectories,
+  loadSkillsFromDirectory,
+  normalizeSkillFrontmatter,
+  normalizeSkillMetadata,
+  parseFrontmatter as parseSkillFrontmatter,
+  parseSkillManifest
+} from "./skills.js";
+export {
+  checkParserCoverage,
+  classifyEventType,
+  extractCatalogFromGeneratedSessionEvents,
+  extractCatalogFromSchema,
+  findGeneratedSessionEventsPath,
+  findInstalledSessionEventsSchemaPath,
+  formatCoverageReport,
+  getKnownSessionEventTypes,
+  getSessionEventCatalogSourceCounts,
+  getParseJsHandledEventTypes,
+  loadCanonicalSessionEventCatalog,
+  loadGeneratedSessionEventsSource,
+  loadSessionEventsSchema
+} from "./eventSchema.js";
+export {
+  COPILOT_SDK_EVENT_MODEL_ENTRIES,
+  COPILOT_SDK_OBJECT_MODEL,
+  COPILOT_SDK_OBJECT_MODEL_ENTRIES,
+  COPILOT_SDK_OBJECT_MODEL_VERSION,
+  buildObjectModelRegistry,
+  formatObjectModelCoverage,
+  getObjectModelCoverage,
+  getObjectModelDiagnostics,
+  getObjectModelDomains,
+  getObjectModelEntry,
+  getObjectModelGraph,
+  getObjectModelJsonProjection,
+  getObjectModelRelationships,
+  listObjectModelEntries
+} from "./objectModel.js";
+export {
+  SDK_ONLY_SESSION_CONFIG_FIELDS,
+  lowerProviderConfig,
+  lowerSdkSessionConfig,
+  materializeCustomAgentsDirectory,
+  materializeSkillsDirectory,
+  serializeCustomAgentMarkdown
+} from "./sdkConfig.js";

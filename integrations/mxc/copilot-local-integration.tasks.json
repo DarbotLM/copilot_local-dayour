@@ -1,0 +1,101 @@
+{
+  "name": "mxc-copilot-local-integration",
+  "version": 1,
+  "sourceRepository": "D:\\Github\\copilot_local",
+  "targetRepository": "D:\\Github\\mxc",
+  "context": {
+    "transportScope": "copilot_local JSONL batch subprocess mode; ACP is out of scope for MXC unless a separate live/session transport is designed later.",
+    "sourceRepoDirty": true,
+    "observedStructure": [
+      "schemas/",
+      "sdk/",
+      "src/",
+      "tests/",
+      "build.bat",
+      "build.sh",
+      "docs/"
+    ],
+    "objectModelDependency": "src/objectModel.js"
+  },
+  "tasks": [
+    {
+      "id": "MXC-001",
+      "title": "Inventory MXC schema and SDK surfaces",
+      "priority": 1,
+      "status": "pending",
+      "steps": [
+        "Map D:\\Github\\mxc\\schemas and D:\\Github\\mxc\\sdk contracts to copilot_local object-model domains.",
+        "Identify whether MXC needs MCP server config, plain Copilot CLI JSONL runs, or both; do not scope ACP unless a separate live/session transport is explicitly approved.",
+        "Record any language/runtime boundaries that require generated artifacts rather than direct JS imports."
+      ],
+      "acceptanceCriteria": [
+        "A concrete boundary document exists before code changes.",
+        "No assumptions are made about MXC runtime language without file-level evidence."
+      ]
+    },
+    {
+      "id": "MXC-002",
+      "title": "Define sandboxed Copilot CLI subprocess projection",
+      "priority": 2,
+      "status": "pending",
+      "steps": [
+        "Add an optional sandbox config concept to RunOptions/SessionConfig projection without making @microsoft/mxc-sdk a mandatory dependency.",
+        "Use lazy/optional import of @microsoft/mxc-sdk and graceful warnings when unavailable.",
+        "Wrap the Copilot CLI child process seam (src/index.js runProcess equivalent) rather than ACP.",
+        "Force ChildProcess-style stdout/stderr capture (avoid PTY combined streams) so parseCopilotJsonl keeps working.",
+        "Map cwd/addDirs/env/provider secrets into MXC policy/env injection explicitly; do not inherit host env wholesale."
+      ],
+      "acceptanceCriteria": [
+        "Sandboxed and non-sandboxed runs return the same stdout/stderr/exitCode/timedOut shape.",
+        "Provider and permission defaults are explicit.",
+        "Feature is documented as defense-in-depth, not a hard security boundary."
+      ]
+    },
+    {
+      "id": "MXC-003",
+      "title": "Add MXC MCP and tool bridge plan",
+      "priority": 3,
+      "status": "pending",
+      "steps": [
+        "Identify local host tools that need a sandboxed MCP bridge process.",
+        "Use ToolDefinition-compatible schemas for tool metadata.",
+        "Route executable host operations through an MCP stdio/http server whose process can itself be launched through MXC."
+      ],
+      "acceptanceCriteria": [
+        "Tool schemas are JSON-serializable.",
+        "No command strings are shell-concatenated."
+      ]
+    },
+    {
+      "id": "MXC-004",
+      "title": "Add custom agent and skill mapping",
+      "priority": 4,
+      "status": "pending",
+      "steps": [
+        "Define MXC-specific custom agents as CustomAgentConfig entries or .agent.md files.",
+        "Define MXC-specific skills as SKILL.md directories and load them through skillDirectories.",
+        "Use disabledSkills and agent-specific tools/MCP allow-lists for scoped behavior."
+      ],
+      "acceptanceCriteria": [
+        "MXC agents and skills validate through copilot_local loaders.",
+        "Agent/skill names pass safe path-segment checks before materialization."
+      ]
+    },
+    {
+      "id": "MXC-005",
+      "title": "MXC validation and rollout",
+      "priority": 5,
+      "status": "pending",
+      "steps": [
+        "Run the smallest relevant MXC SDK build/test commands after integration changes: sdk npm build/tests first, native build only for real sandbox e2e.",
+        "Run copilot_local npm run check and npm test.",
+        "Document smoke flow for Copilot local run, MCP availability, custom agent selection, and cleanup."
+      ],
+      "acceptanceCriteria": [
+        "Targeted MXC validation passes.",
+        "copilot_local validation passes.",
+        "Temp files are cleaned up on success and failure."
+      ]
+    }
+  ]
+}

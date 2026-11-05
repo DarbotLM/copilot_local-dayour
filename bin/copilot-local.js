@@ -16,6 +16,7 @@ Run and session:
   --prompt, -p <text>          Prompt to send. Required for run unless positional.
   --cwd <dir>                  Working directory. Defaults to current directory.
   --model <id>                 Model id.
+  --agent <name>               Custom agent name to activate (--agent).
   --resume <sessionId>         Resume a session.
   --session-id <sessionId>     Session id to use or resume.
   --continue                   Continue the latest or selected session.
@@ -62,6 +63,7 @@ Provider/BYOK:
   --provider-bearer-token <token>
   --provider-wire-api <api>
   --provider-transport <transport>
+  --provider-azure-api-version <version>
   --provider-model-id <id>
   --provider-wire-model <id>
   --provider-max-prompt-tokens <n>
@@ -86,6 +88,7 @@ const VALUE_FLAGS = new Map([
   ["-p", "prompt"],
   ["--cwd", "cwd"],
   ["--model", "model"],
+  ["--agent", "agent"],
   ["--resume", "resume"],
   ["--session-id", "sessionId"],
   ["--name", "name"],
@@ -103,6 +106,7 @@ const VALUE_FLAGS = new Map([
   ["--provider-bearer-token", "providerBearerToken"],
   ["--provider-wire-api", "providerWireApi"],
   ["--provider-transport", "providerTransport"],
+  ["--provider-azure-api-version", "providerAzureApiVersion"],
   ["--provider-model-id", "providerModelId"],
   ["--provider-wire-model", "providerWireModel"],
   ["--provider-max-prompt-tokens", "providerMaxPromptTokens"],
@@ -407,6 +411,7 @@ function buildSharedOptions(parsed) {
     bearerToken: parsed.values.providerBearerToken,
     wireApi: parsed.values.providerWireApi,
     transport: parsed.values.providerTransport,
+    azureApiVersion: parsed.values.providerAzureApiVersion,
     modelId: parsed.values.providerModelId,
     wireModel: parsed.values.providerWireModel,
     maxPromptTokens: providerMaxPromptTokens,
@@ -416,6 +421,7 @@ function buildSharedOptions(parsed) {
   return compactObject({
     cwd: parsed.values.cwd,
     model: parsed.values.model,
+    agent: parsed.values.agent,
     sessionId: parsed.values.sessionId,
     name: parsed.values.name,
     effort: parsed.values.effort ?? parsed.values.reasoningEffort,
@@ -455,6 +461,7 @@ function buildSharedOptions(parsed) {
     providerBearerToken: parsed.values.providerBearerToken,
     providerWireApi: parsed.values.providerWireApi,
     providerTransport: parsed.values.providerTransport,
+    providerAzureApiVersion: parsed.values.providerAzureApiVersion,
     providerModelId: parsed.values.providerModelId,
     providerWireModel: parsed.values.providerWireModel,
     providerMaxPromptTokens,

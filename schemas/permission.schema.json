@@ -1,0 +1,96 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://copilot-local-adapter/schemas/permission.schema.json",
+  "title": "PermissionPayloads",
+  "description": "Mirrors copilot-sdk's generated PermissionRequest union (nodejs/src/generated/session-events.ts) and PermissionDecisionRequest result union (nodejs/src/generated/rpc.ts). Variant-specific fields are intentionally optional here so new SDK variants can be represented without rejecting the payload.",
+  "definitions": {
+    "PermissionRequest": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "shell",
+            "write",
+            "read",
+            "mcp",
+            "url",
+            "memory",
+            "custom-tool",
+            "hook",
+            "extension-management",
+            "extension-permission-access"
+          ]
+        },
+        "toolCallId": { "type": "string" },
+        "requestId": { "type": "string" },
+        "intention": { "type": "string" },
+        "commands": { "type": "array", "items": { "type": "object" } },
+        "fullCommandText": { "type": "string" },
+        "possiblePaths": { "type": "array", "items": { "type": "string" } },
+        "possibleUrls": { "type": "array", "items": { "type": "object" } },
+        "fileName": { "type": "string" },
+        "diff": { "type": "string" },
+        "path": { "type": "string" },
+        "url": { "type": "string" },
+        "serverName": { "type": "string" },
+        "toolName": { "type": "string" },
+        "toolTitle": { "type": "string" },
+        "toolDescription": { "type": "string" },
+        "args": { "type": "object" },
+        "toolArgs": { "type": "object" },
+        "fact": { "type": "string" },
+        "action": { "type": "string", "enum": ["store", "vote"] },
+        "direction": { "type": "string", "enum": ["upvote", "downvote"] },
+        "hookMessage": { "type": "string" },
+        "extensionName": { "type": "string" },
+        "operation": { "type": "string" },
+        "capabilities": { "type": "array", "items": { "type": "string" } },
+        "canOfferSessionApproval": { "type": "boolean" },
+        "readOnly": { "type": "boolean" },
+        "requestSandboxBypass": { "type": "boolean" },
+        "requestSandboxBypassReason": { "type": "string" }
+      },
+      "required": ["kind"],
+      "additionalProperties": true
+    },
+    "PermissionRequestResult": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "approved",
+            "approved-for-session",
+            "approved-for-location",
+            "approve-once",
+            "approve-for-session",
+            "approve-for-location",
+            "approve-permanently",
+            "reject",
+            "user-not-available",
+            "cancelled",
+            "denied-by-rules",
+            "denied-no-approval-rule-and-could-not-request-from-user",
+            "denied-interactively-by-user",
+            "denied-by-content-exclusion-policy",
+            "denied-by-permission-request-hook",
+            "no-result"
+          ]
+        },
+        "approval": { "type": "object" },
+        "locationKey": { "type": "string" },
+        "feedback": { "type": "string" },
+        "forceReject": { "type": "boolean" },
+        "reason": { "type": "string" },
+        "rules": { "type": "array", "items": { "type": "object" } },
+        "message": { "type": "string" },
+        "path": { "type": "string" },
+        "interrupt": { "type": "boolean" }
+      },
+      "required": ["kind"],
+      "additionalProperties": true
+    }
+  },
+  "oneOf": [{ "$ref": "#/definitions/PermissionRequest" }, { "$ref": "#/definitions/PermissionRequestResult" }]
+}

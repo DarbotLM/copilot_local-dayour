@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://copilot-local-adapter/schemas/tool-definition.schema.json",
+  "title": "ToolDefinition",
+  "description": "Mirrors copilot-sdk's Tool<TArgs>/defineTool() shape (nodejs/src/types.ts). `parameters` may be a raw JSON Schema object or a Zod-like object exposing toJSONSchema(); `handler` is a function and is intentionally not part of this JSON Schema (functions are not JSON-representable) -- see src/tools.js for the runtime bridge that carries it alongside the validated metadata.",
+  "type": "object",
+  "properties": {
+    "name": { "type": "string" },
+    "description": { "type": "string" },
+    "parameters": {
+      "type": "object",
+      "description": "Raw JSON Schema for the tool's arguments, or an object with a toJSONSchema() method (duck-typed Zod-like schema). src/tools.js normalizes either form into a plain JSON Schema object before storing it here."
+    },
+    "overridesBuiltInTool": { "type": "boolean", "description": "Explicitly indicates this tool overrides a built-in tool of the same name." },
+    "skipPermission": { "type": "boolean", "description": "When true, the tool can execute without a permission prompt." }
+  },
+  "required": ["name"],
+  "additionalProperties": true
+}

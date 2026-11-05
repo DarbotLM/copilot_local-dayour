@@ -1,3 +1,7 @@
+> **Archived historical artifact** (see `session-artifacts/checkpoints/index.md` and
+> `docs/SESSION_RECONSTRUCTION.md`): raw session checkpoint about the separate `D:\Github\paperclip` repo, not
+> this standalone package's current state.
+
 <overview>
 The user wants Paperclip (a control plane for autonomous AI companies at D:\Github\paperclip) to gain a first-class GitHub Copilot CLI adapter as a new dedicated package. The approach is to scaffold `packages/adapters/copilot-local` using `copilot -p ... --output-format json` as the execution contract, register it across server/UI/CLI, and validate against D:\Github\copilot-sdk. The user just switched into fleet mode, asking for parallel agent dispatch to implement and validate the plan with engineering excellence (and clean up spaghetti as encountered).
 </overview>

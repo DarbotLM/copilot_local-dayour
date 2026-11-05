@@ -12,11 +12,21 @@
     "./models": "./src/models.js",
     "./auth": "./src/auth.js",
     "./login": "./src/login.js",
-    "./sdkProvider": "./src/sdkProvider.js"
+    "./schema": "./src/schema.js",
+    "./mcpConfig": "./src/mcpConfig.js",
+    "./tools": "./src/tools.js",
+    "./customAgents": "./src/customAgents.js",
+    "./claudeAgentAdapter": "./src/claudeAgentAdapter.js",
+    "./skills": "./src/skills.js",
+    "./eventSchema": "./src/eventSchema.js",
+    "./objectModel": "./src/objectModel.js",
+    "./sdkConfig": "./src/sdkConfig.js",
+    "./sdkProvider": "./src/sdkProvider.js",
+    "./schemas/*": "./schemas/*"
   },
   "scripts": {
     "smoke": "node ./bin/copilot-local.js --cwd D:\\Github\\copilot-sdk --prompt \"Reply with the single word: hello\"",
-    "check": "node --check ./src/auth.js && node --check ./src/index.js && node --check ./src/login.js && node --check ./src/models.js && node --check ./src/parse.js && node --check ./src/sdkProvider.js && node --check ./bin/copilot-local.js",
+    "check": "node --check ./src/auth.js && node --check ./src/claudeAgentAdapter.js && node --check ./src/customAgents.js && node --check ./src/eventSchema.js && node --check ./src/index.js && node --check ./src/login.js && node --check ./src/mcpConfig.js && node --check ./src/models.js && node --check ./src/objectModel.js && node --check ./src/parse.js && node --check ./src/schema.js && node --check ./src/sdkConfig.js && node --check ./src/sdkProvider.js && node --check ./src/skills.js && node --check ./src/tools.js && node --check ./bin/copilot-local.js",
     "test": "node --test \"./test/*.test.js\""
   },
   "engines": {

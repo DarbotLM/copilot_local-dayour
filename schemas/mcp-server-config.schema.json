@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://copilot-local-adapter/schemas/mcp-server-config.schema.json",
+  "title": "MCPServerConfig",
+  "description": "SDK-compatible MCP server configuration. Mirrors copilot-sdk's MCPStdioServerConfig | MCPHTTPServerConfig union (nodejs/src/types.ts). Used as the value type of a SessionConfig.mcpServers Record<string, MCPServerConfig> map; see src/mcpConfig.js for how this is lowered into a temp JSON file for --additional-mcp-config.",
+  "type": "object",
+  "oneOf": [
+    {
+      "title": "MCPStdioServerConfig",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["local", "stdio"] },
+        "command": { "type": "string" },
+        "args": { "type": "array", "items": { "type": "string" } },
+        "env": { "type": "object", "additionalProperties": { "type": "string" } },
+        "cwd": { "type": "string" },
+        "tools": { "type": "array", "items": { "type": "string" }, "description": "[] = none, [\"*\"] = all, or an explicit list." },
+        "timeout": { "type": "number" }
+      },
+      "required": ["command"]
+    },
+    {
+      "title": "MCPHTTPServerConfig",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["http", "sse"] },
+        "url": { "type": "string" },
+        "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+        "tools": { "type": "array", "items": { "type": "string" } },
+        "timeout": { "type": "number" }
+      },
+      "required": ["type", "url"]
+    }
+  ]
+}

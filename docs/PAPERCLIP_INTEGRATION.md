@@ -1,5 +1,8 @@
 # Paperclip integration notes
 
+> **Archived provenance:** these registration points and runtime observations describe the original Paperclip
+> integration at export time. They are retained as historical context, not as current setup instructions.
+
 The original adapter was designed as a Paperclip built-in named `copilot_local`.
 
 ## Source snapshots

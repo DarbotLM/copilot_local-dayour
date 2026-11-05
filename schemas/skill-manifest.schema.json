@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://copilot-local-adapter/schemas/skill-manifest.schema.json",
+  "title": "SkillManifest",
+  "description": "Normalized shape produced by src/skills.js after parsing a SKILL.md file's YAML frontmatter and markdown body. Covers both the copilot-sdk skills convention (docs/features/skills.md: name, description) and the wider Agent Skills open standard used by Claude Code (agentskills.io), which adds optional fields like allowedTools/license/context/disableModelInvocation.",
+  "type": "object",
+  "properties": {
+    "name": { "type": "string", "description": "Skill identifier used with disabledSkills. Falls back to the containing directory name when omitted." },
+    "description": { "type": "string", "description": "Short description Copilot uses to decide when to load the skill." },
+    "body": { "type": "string", "description": "Markdown instructions injected into the session context when the skill loads." },
+    "license": { "type": "string", "description": "Agent Skills / Claude-compat optional field, e.g. an SPDX identifier." },
+    "allowedTools": { "type": "array", "items": { "type": "string" }, "description": "From `allowed-tools`; optional tool allow-list for this skill." },
+    "disableModelInvocation": { "type": "boolean", "description": "From `disable-model-invocation`; true means the skill must be invoked explicitly, not auto-triggered." },
+    "context": { "type": "string", "description": "Claude-compat optional field, e.g. \"fork\" to run the skill in a sub-agent." },
+    "metadata": { "type": "object", "additionalProperties": { "type": "string" } },
+    "directory": { "type": "string", "description": "Absolute path to the skill's directory." },
+    "source": { "type": "string", "description": "Absolute path to the SKILL.md file." },
+    "disabled": { "type": "boolean", "description": "True when the skill's name appears in the session's disabledSkills list." }
+  },
+  "additionalProperties": true
+}

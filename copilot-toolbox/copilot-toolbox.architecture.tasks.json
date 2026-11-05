@@ -1,0 +1,556 @@
+{
+  "artifact": "copilot-toolbox-architecture-and-tasks",
+  "version": 1,
+  "createdAt": "2026-07-15T12:01:23.960-07:00",
+  "repository": "D:\\Github\\copilot_local",
+  "existingRepositoryCheck": {
+    "checkedRoot": "D:\\Github",
+    "checkedNames": ["copilot_toolbox", "copilot-toolbox"],
+    "foundExistingUnderGithubBeforeThisArtifact": false,
+    "createdArtifactFolder": "D:\\Github\\copilot_local\\copilot-toolbox",
+    "method": "Listed D:\\Github sibling repos, then searched directories under D:\\Github to depth 3 for copilot[-_]?toolbox.",
+    "note": "No pre-existing copilot_toolbox or copilot-toolbox repo/folder was found before creating this artifact folder."
+  },
+  "goal": {
+    "summary": "Design a copilot_toolbox buildout that extracts reusable Copilot runtime, schema, object-model, registry, transport, permission, and integration contracts from copilot_local without claiming full behavioral parity with @github/copilot-sdk.",
+    "primaryUseCases": [
+      "Run short-lived non-interactive Copilot CLI batch jobs and parse JSONL results.",
+      "Publish machine-readable contracts for tools, MCP, ACP, SDK surfaces, providers, auth, sessions, telemetry, skills, custom agents, hooks, permissions, and sandboxing.",
+      "Provide optional integration packages for live @github/copilot-sdk JSON-RPC, ACP runtimes, MXC sandboxing, ClippyClaw/clippy-acp, and Hermes."
+    ],
+    "nonGoals": [
+      "Do not reimplement GitHub Copilot CLI or @github/copilot-sdk runtime internals.",
+      "Do not claim full SDK behavioral parity for live sessions, callbacks, canvas, session FS, telemetry, or cloud sessions until implemented and drift-tested.",
+      "Do not merge batch JSONL, live SDK JSON-RPC, and ACP into one ambiguous transport.",
+      "Do not create placeholder implementation code."
+    ]
+  },
+  "boundaries": {
+    "coreBoundary": "Core packages stay dependency-light and JSON-serializable: schemas, registry metadata, object-model projections, event parsing, and transport/capability classifications.",
+    "runtimeBoundary": "Batch CLI JSONL, live SDK JSON-RPC, and ACP are separate runtimes with explicit capability maps and no implicit fallback.",
+    "securityBoundary": "Permission policies, sandboxing, provider credentials, and temp-file cleanup are explicit surfaces. MXC is defense-in-depth while preview, not a hard security guarantee.",
+    "consumerBoundary": "mxc, ClippyClaw/clippy-acp, and Hermes receive fixtures/adapters/migration plans first; consumer runtime code changes come after boundary tests."
+  },
+  "sourceInventory": {
+    "copilotLocal": {
+      "root": "D:\\Github\\copilot_local",
+      "reusableModules": [
+        {
+          "module": "src/index.js",
+          "exports": ["runCopilotLocal", "buildCopilotArgs", "buildCopilotEnv", "buildCopilotSdkArgs", "createCopilotLocalAdapter"],
+          "reuseAs": "packages/batch-runtime",
+          "notes": "Grounded one-shot Copilot CLI JSONL subprocess runner with args/env/provider mapping and stale-session retry."
+        },
+        {
+          "module": "src/parse.js",
+          "exports": ["parseCopilotJsonl", "parseCopilotEvent", "isCopilotStaleSessionError"],
+          "reuseAs": "packages/events",
+          "notes": "Preserves recognized and unknown JSONL events; emits messages, tools, sessions, skills, MCP servers, usage, code changes, and result metadata."
+        },
+        {
+          "module": "src/schema.js + schemas/*.json",
+          "exports": ["SCHEMAS", "validate", "validateNamed", "assertValid", "SESSION_EVENT_CATALOG"],
+          "reuseAs": "packages/contracts",
+          "notes": "Self-contained draft-07 schemas and dependency-free validator for high-value runtime contracts."
+        },
+        {
+          "module": "src/mcpConfig.js",
+          "exports": ["normalizeMcpServerConfig", "buildMcpServersConfigFile", "writeTempMcpConfigFile", "cleanupTempMcpConfigFile", "mergeMcpServerMaps"],
+          "reuseAs": "packages/mcp",
+          "notes": "SDK-style MCPServerConfig normalization plus temp config lifecycle for --additional-mcp-config @path."
+        },
+        {
+          "module": "src/tools.js",
+          "exports": ["defineTool", "toJsonSchema", "createToolExecutionBridge"],
+          "reuseAs": "packages/tools",
+          "notes": "Tool metadata/schema normalization and in-process bridge; Copilot CLI subprocess use requires MCP exposure."
+        },
+        {
+          "module": "src/customAgents.js + src/claudeAgentAdapter.js",
+          "exports": ["loadAllCustomAgents", "loadClaudeAgentsFromDirectory", "adaptClaudeSkillToAgent", "selectActiveAgent"],
+          "reuseAs": "packages/agents",
+          "notes": "Normalizes GitHub .agent.md, Claude .claude/agents, and Agent Skill fork definitions into CustomAgentConfig."
+        },
+        {
+          "module": "src/skills.js",
+          "exports": ["loadSkillsFromDirectories", "applyDisabledSkills", "filterEnabledSkills", "parseSkillManifest"],
+          "reuseAs": "packages/skills",
+          "notes": "SKILL.md discovery and disabledSkills handling compatible with SDK skillDirectories semantics."
+        },
+        {
+          "module": "src/sdkConfig.js",
+          "exports": ["lowerSdkSessionConfig", "lowerProviderConfig", "materializeCustomAgentsDirectory", "materializeSkillsDirectory", "SDK_ONLY_SESSION_CONFIG_FIELDS"],
+          "reuseAs": "packages/sdk-compat/batch-lowering",
+          "notes": "Lowers proven SessionConfig fields to batch RunOptions/env/temp files and warns for live-only callbacks."
+        },
+        {
+          "module": "src/objectModel.js",
+          "exports": ["COPILOT_SDK_OBJECT_MODEL", "getObjectModelGraph", "getObjectModelJsonProjection", "getObjectModelDiagnostics", "getObjectModelCoverage"],
+          "reuseAs": "packages/object-model",
+          "notes": "clippy-om-inspired registry: 232 entries, complete public catalog, partial schema-backed model, no behavioral parity claim."
+        },
+        {
+          "module": "src/eventSchema.js",
+          "exports": ["loadCanonicalSessionEventCatalog", "checkParserCoverage", "formatCoverageReport", "extractCatalogFromGeneratedSessionEvents"],
+          "reuseAs": "packages/events/coverage",
+          "notes": "Detects installed CLI schema vs generated SDK vs bundled event snapshot and reports parser coverage."
+        },
+        {
+          "module": "src/auth.js + src/login.js + src/models.js",
+          "exports": ["validateCopilotToken", "resolveCopilotToken", "buildCopilotHeaders", "copilotLogin", "listCopilotLocalModels"],
+          "reuseAs": "packages/auth and packages/models",
+          "notes": "Rejects classic ghp_ PATs; resolves env/gh token; supports fallback model list and login command wrapper."
+        },
+        {
+          "module": "paperclip-adapter/src/*",
+          "reuseAs": "legacy compatibility fixtures",
+          "notes": "Useful for Paperclip migration context; new toolbox core should prefer the root zero-dependency JS surfaces."
+        }
+      ],
+      "currentObjectModelCoverage": {
+        "totalEntries": 232,
+        "schemaBackedEntries": 10,
+        "sdkPublicCatalogEntries": 120,
+        "sessionEventEntries": 102,
+        "schemaCoveragePercent": 4.3,
+        "completePublicCatalog": true,
+        "completeSchemaBackedModel": false,
+        "completeBehavioralSdkParity": false,
+        "domains": ["agents", "canvas", "client", "cloud", "commands", "elicitation", "events", "extensions", "hooks", "lifecycle", "mcp", "models", "permissions", "providers", "runtime", "session", "session-fs", "skills", "system-message", "telemetry", "tools"]
+      },
+      "existingTaskArtifacts": [
+        "objectmodel/copilot-sdk-objectmodel.tasks.json",
+        "integrations/mxc/copilot-local-integration.tasks.json",
+        "integrations/clippyclaw/copilot-local-integration.tasks.json",
+        "integrations/clippy-acp/copilot-local-integration.tasks.json",
+        "hermes-agent/copilot-local-integration.tasks.json"
+      ]
+    },
+    "copilotSdk": {
+      "root": "D:\\Github\\copilot-sdk",
+      "package": "@github/copilot-sdk",
+      "keyFiles": ["nodejs/src/index.ts", "nodejs/src/types.ts", "nodejs/src/client.ts", "nodejs/src/session.ts", "nodejs/src/generated/rpc.ts", "nodejs/src/generated/session-events.ts", "nodejs/package.json"],
+      "relevance": [
+        "Public TypeScript SDK uses JSON-RPC for programmatic Copilot CLI control.",
+        "RuntimeConnection supports stdio, TCP, URI, and experimental in-process FFI surfaces.",
+        "CopilotClient/CopilotSession own live session lifecycle, event handlers, callback handlers, commands, canvas, session FS, telemetry, and generated RPC shapes.",
+        "generated/session-events.ts and generated/rpc.ts are authoritative drift inputs."
+      ]
+    },
+    "clippyClawAndClippyAcp": {
+      "root": "D:\\Github\\clippyclaw",
+      "keyFiles": ["package.json", "tools/clippy-om/README.md", "tools/clippy-om/src/registry/entry.ts", "tools/clippy-om/src/registry/registry.ts", "tools/clippy-om/src/generator/to-json-schema.ts", "tools/clippy-acp/README.md", "tools/clippy-acp/src/types.ts", "tools/clippy-acp/src/runtimes/copilot.ts", "tools/clippy-acp/src/permission-policy.ts", "tools/clippy-acp/src/slot.ts"],
+      "relevance": [
+        "ClippyClaw depends on @github/copilot-sdk and ships clippy-om/clippy-acp tools.",
+        "clippy-om provides a registry/projection pattern with interface-only entries and JSON Schema projection.",
+        "clippy-acp drives claude-agent-acp or copilot --acp, persists markdown sessions, and has review/default permission profiles."
+      ]
+    },
+    "mxc": {
+      "root": "D:\\Github\\mxc",
+      "package": "@microsoft/mxc-sdk 0.7.0",
+      "keyFiles": ["README.md", "sdk/README.md", "sdk/package.json", "schemas/stable/mxc-config.schema.0.7.0-alpha.json", "schemas/dev/mxc-config.schema.0.8.0-dev.json"],
+      "relevance": [
+        "MXC is a preview policy-driven sandbox for process execution with TypeScript SDK and JSON schemas.",
+        "Config-based spawn with usePty:false preserves separated stdout/stderr needed by parseCopilotJsonl.",
+        "Optional sandbox integration should wrap the child process seam, not ACP or SDK callback behavior."
+      ]
+    },
+    "hermes": {
+      "root": "D:\\Github\\hermes-agent",
+      "package": "hermes-agent 0.10.0",
+      "keyFiles": ["AGENTS.md", "agent/copilot_acp_client.py", "hermes_cli/copilot_auth.py", "hermes_cli/mcp_config.py", "tools/registry.py", "pyproject.toml"],
+      "relevance": [
+        "Hermes already has a Python OpenAI-compatible shim over copilot --acp.",
+        "Hermes has Copilot auth helpers with token-prefix policy aligned with copilot_local.",
+        "Hermes tools, MCP config, skills, agents, CLI/gateway/TUI surfaces need a Python-to-Node adapter if consuming copilot_toolbox."
+      ]
+    }
+  },
+  "proposedPackageLayout": [
+    {"path": "packages/contracts", "purpose": "Zero-dependency JSON Schemas, schema registry, validation subset, transport capability classifications."},
+    {"path": "packages/object-model", "purpose": "Registry entries, graph/projection/diagnostics/drift snapshots inspired by clippy-om."},
+    {"path": "packages/events", "purpose": "JSONL parser, SessionEvent catalog sync, event normalization, coverage reports."},
+    {"path": "packages/batch-runtime", "purpose": "Copilot CLI subprocess JSONL runner, args/env builder, stale-session retry, result normalization."},
+    {"path": "packages/sdk-compat", "purpose": "SessionConfig lowering/classification for batch mode; optional live SDK JSON-RPC adapter kept separate."},
+    {"path": "packages/mcp", "purpose": "MCP config normalization, temp config lifecycle, local MCP tool bridge helpers."},
+    {"path": "packages/tools", "purpose": "ToolDefinition registry, declaration-only tools, handler bridge, JSON Schema conversion."},
+    {"path": "packages/agents", "purpose": "GitHub custom agents, Claude subagents, Agent Skills fork-to-agent adapters."},
+    {"path": "packages/skills", "purpose": "SKILL.md registry, disabled skill filtering, skill materialization."},
+    {"path": "packages/auth", "purpose": "Copilot token validation/resolution, login wrapper, API headers, model discovery fallbacks."},
+    {"path": "packages/session", "purpose": "Session identity, batch result records, optional persistence adapters, stale-session policy."},
+    {"path": "packages/permissions", "purpose": "Static allow/deny policies, PermissionHandler-compatible payloads, profile mapping."},
+    {"path": "packages/hooks", "purpose": "Hook payload schemas and live-only callback contracts with unsupported batch diagnostics."},
+    {"path": "packages/providers", "purpose": "BYOK provider config/env lowering and optional provider metadata."},
+    {"path": "packages/telemetry", "purpose": "Trace context metadata, usage summaries, optional OpenTelemetry mapping."},
+    {"path": "packages/sandbox-mxc", "purpose": "Optional @microsoft/mxc-sdk adapter for sandboxed batch subprocess execution."},
+    {"path": "packages/acp", "purpose": "Optional ACP client/runtime boundary for copilot --acp and claude-agent-acp consumers."},
+    {"path": "integrations/clippyclaw", "purpose": "Fixtures and adapter plan for ClippyClaw desktop/object-model/provider settings."},
+    {"path": "integrations/clippy-acp", "purpose": "ACP and JSONL runtime coexistence fixtures plus permission profile mapping."},
+    {"path": "integrations/mxc", "purpose": "MXC sandbox policy examples and validation fixtures."},
+    {"path": "integrations/hermes", "purpose": "Python-to-Node bridge payload fixtures and Hermes migration tests."},
+    {"path": "test/fixtures", "purpose": "SDK, ACP, JSONL, MCP, MXC, ClippyClaw, and Hermes golden fixtures."}
+  ],
+  "transportBoundaries": {
+    "batchJsonl": {
+      "id": "batch-jsonl",
+      "entrypoints": ["runCopilotLocal(options)", "buildCopilotArgs(options)", "parseCopilotJsonl(stdout)"],
+      "commandShape": "copilot -p <prompt> --output-format json --no-color -s --no-ask-user [--allow-all-tools unless disabled]",
+      "strengths": ["Simple subprocess contract", "Structured JSONL parsing", "No @github/copilot-sdk dependency", "Good for scripted one-shot tasks"],
+      "limits": ["No live callback handlers", "No in-process tool execution unless exposed through MCP", "No canvas/session-fs/cloud-session behavior", "No full SDK behavioral parity"],
+      "state": "Implemented in current copilot_local."
+    },
+    "liveSdkJsonRpc": {
+      "id": "live-sdk-json-rpc",
+      "entrypoints": ["@github/copilot-sdk CopilotClient", "CopilotSession", "createServerRpc/createSessionRpc"],
+      "connectionKinds": ["stdio", "tcp", "uri", "inprocess (experimental in SDK)"],
+      "strengths": ["Persistent sessions", "send/sendAndWait/on lifecycle", "Tool/command/permission/user-input/elicitation callbacks", "Canvas/session-fs/telemetry surfaces"],
+      "limits": ["Requires @github/copilot-sdk and protocol compatibility", "More complex lifecycle", "Not implemented by copilot_local batch adapter today"],
+      "state": "Future optional package; drift-test against D:\\Github\\copilot-sdk generated RPC and events."
+    },
+    "acp": {
+      "id": "acp",
+      "entrypoints": ["copilot --acp", "claude-agent-acp", "ACP initialize/session/new/session/load/session/prompt"],
+      "strengths": ["Existing clippy-acp and Hermes use", "Agent Client Protocol compatibility", "Good for long-lived/ad-hoc agent sessions"],
+      "limits": ["Different protocol from SDK JSON-RPC", "Different event and permission semantics", "Not a drop-in replacement for batch JSONL or SDK SessionConfig"],
+      "state": "Existing in consumers, future optional toolbox package; never routed through buildCopilotArgs."
+    }
+  },
+  "surfaceArchitecture": {
+    "toolRegistry": {
+      "objects": ["ToolDefinition", "ToolInvocation", "ToolResult", "ToolRegistryEntry", "ToolPermissionPolicy", "ToolBridgeBinding"],
+      "batchBehavior": "Validate and list tool definitions. Handler-backed local JS tools are not callable by Copilot CLI unless exposed through MCP.",
+      "liveBehavior": "Live SDK JSON-RPC can register handlers and callbacks through CopilotSession when implemented.",
+      "acpBehavior": "ACP permission requests and tool surfaces are adapter-specific; map to PermissionProfile fixtures rather than direct SDK ToolHandler semantics."
+    },
+    "runtime": {
+      "objects": ["RuntimeKind", "BatchRunOptions", "LiveRuntimeConnection", "AcpRuntimeConnection", "RuntimeCapabilities", "RuntimeResult"],
+      "runtimeKinds": ["batch-jsonl", "live-sdk-json-rpc", "acp"],
+      "capabilityPolicy": "Each runtime reports lowerable, materialized, live-only, unsupported, and unknown capabilities."
+    },
+    "mcp": {
+      "objects": ["MCPServerConfig", "MCPStdioServerConfig", "MCPHTTPServerConfig", "MCPConfigFile", "MCPToolAllowList", "MCPAuthRequest"],
+      "batchBehavior": "Materialize mcpServers to temp JSON and pass --additional-mcp-config @path; clean up secrets after run.",
+      "liveBehavior": "Use SDK MCP config and onMcpAuthRequest only in JSON-RPC runtime.",
+      "acpBehavior": "ACP session/new and session/load receive an mcpServers array specific to ACP schema."
+    },
+    "acp": {
+      "objects": ["AcpInitialize", "AcpSessionNew", "AcpSessionLoad", "AcpSessionPrompt", "AcpSessionUpdate", "AcpPermissionRequest", "AcpStopReason"],
+      "boundary": "ACP is optional and is not implemented by buildCopilotArgs."
+    },
+    "sdk": {
+      "objects": ["CopilotClient", "CopilotSession", "RuntimeConnection", "SessionConfig", "MessageOptions", "createServerRpc", "createSessionRpc"],
+      "batchCompatibility": "SessionConfig fields are lowered only when proven CLI-compatible; callbacks and live handlers produce warnings.",
+      "liveCompatibility": "A future optional adapter may wrap @github/copilot-sdk or generated JSON-RPC, but this artifact does not claim parity."
+    },
+    "objectModel": {
+      "objects": ["ModelEntry", "ModelRegistry", "ObjectModelGraph", "JsonProjection", "CoverageReport", "DriftSnapshot"],
+      "policy": "Allow interface-only entries; coverage must distinguish complete public catalog from schema-backed and behavior-backed completeness."
+    },
+    "schema": {
+      "objects": ["RunOptions", "ParsedResult", "SessionEvent", "MCPServerConfig", "CustomAgentConfig", "SkillManifest", "ProviderConfig", "ToolDefinition", "Permission", "HookPayloads"],
+      "policy": "Core schemas stay self-contained with local #/definitions refs; optional packages may use richer validators internally but publish plain JSON Schema."
+    },
+    "events": {
+      "objects": ["SessionEvent", "ParsedResult", "UnknownEvent", "ToolEvent", "UsageEvent", "SessionCatalogSource"],
+      "batchBehavior": "Parse JSONL stdout and preserve unknown events.",
+      "liveBehavior": "Subscribe to SDK SessionEvent notifications over JSON-RPC.",
+      "acpBehavior": "Map session/update notifications and prompt responses to a separate ACP event projection."
+    },
+    "permissions": {
+      "objects": ["PermissionRequest", "PermissionRequestResult", "PermissionProfile", "StaticDenyRule", "LivePermissionHandler"],
+      "batchBehavior": "Use CLI allow/deny/available/excluded tool flags; no interactive callback.",
+      "liveBehavior": "Use SDK onPermissionRequest/onAutoModeSwitch/onExitPlanMode callbacks.",
+      "acpBehavior": "Map clippy-acp review/default profiles and ACP permission requests without bypassing existing deny rules."
+    },
+    "hooks": {
+      "objects": ["SessionHooks", "HookInput", "HookOutput", "HookTransportRequirement"],
+      "batchBehavior": "Payload schemas and diagnostics only; hooks are live-only unless an explicit pre/post wrapper is implemented outside Copilot CLI."
+    },
+    "skills": {
+      "objects": ["SkillManifest", "SkillDirectory", "DisabledSkill", "MaterializedSkill", "AgentSkillFork"],
+      "batchBehavior": "Load SKILL.md roots and materialize enabled skills to .agents/skills for CLI discovery."
+    },
+    "customAgents": {
+      "objects": ["CustomAgentConfig", "GitHubAgentMarkdown", "ClaudeSubagentMarkdown", "AgentSelection", "AgentMaterialization"],
+      "batchBehavior": "Materialize .github/agents/*.agent.md for CLI discovery; --agent selects by name."
+    },
+    "providers": {
+      "objects": ["ProviderConfig", "NamedProviderConfig", "ProviderTokenArgs", "ProviderModelConfig", "BearerTokenProvider"],
+      "batchBehavior": "Flatten proven fields to COPILOT_PROVIDER_* env vars; provider.headers and bearerTokenProvider are not batch-lowerable."
+    },
+    "auth": {
+      "objects": ["CopilotTokenSource", "CopilotLoginResult", "CopilotApiEndpoint", "AuthDiagnostic"],
+      "policy": "Reject classic ghp_ PATs for Copilot API use; resolve env tokens before gh auth token; never persist secrets in artifacts."
+    },
+    "session": {
+      "objects": ["SessionId", "BatchSessionResult", "LiveSession", "AcpSessionRecord", "StaleSessionPolicy", "SessionStoreAdapter"],
+      "batchBehavior": "A run returns sessionId/clearSession but no persistent live session object."
+    },
+    "telemetry": {
+      "objects": ["TraceContext", "UsageSummary", "TelemetryConfig", "TelemetryEvent", "RedactionPolicy"],
+      "batchBehavior": "Capture usage/premium request metadata and optional trace context fields; do not require OpenTelemetry dependency.",
+      "security": "Redact tokens, Authorization headers, provider API keys, and temp config file contents from logs."
+    },
+    "sandbox": {
+      "objects": ["SandboxPolicy", "SandboxSpawnOptions", "MxcConfig", "SandboxedBatchRunner", "SandboxCapabilityDiagnostic"],
+      "batchBehavior": "Optional wrapper around child process spawn preserving stdout/stderr; use MXC config-based usePty:false path.",
+      "nonGoal": "Sandbox does not make agent output trusted and is not promised as a hard security boundary."
+    }
+  },
+  "dependencyStrategy": {
+    "zeroDependencyCore": ["contracts/schema validator subset", "object-model registry/projections using plain objects", "JSONL parser and stale-session classifier", "argument/env builders", "MCP config normalization and temp lifecycle", "agent/skill frontmatter subset loaders", "auth token prefix validation and model fallback catalog"],
+    "optionalIntegrations": [
+      {"package": "@github/copilot-sdk", "usedFor": "live JSON-RPC runtime and drift validation", "loading": "optional peer/dev dependency or adapter package only"},
+      {"package": "@microsoft/mxc-sdk", "usedFor": "sandboxed batch process spawn", "loading": "optional adapter package with lazy import and capability diagnostic"},
+      {"package": "zod", "usedFor": "clippy-om compatibility or richer authoring validation", "loading": "dev/optional only; published schemas remain plain JSON Schema"},
+      {"package": "@modelcontextprotocol/sdk", "usedFor": "local MCP tool bridge server", "loading": "optional mcp-runtime adapter only"},
+      {"package": "agent-client-protocol", "usedFor": "ACP client/server fixtures", "loading": "optional acp adapter only"},
+      {"package": "OpenTelemetry libraries", "usedFor": "telemetry export", "loading": "optional; core exposes trace metadata only"}
+    ],
+    "rule": "Adding an optional integration must not introduce a dependency into packages/contracts, packages/events, packages/object-model, or packages/batch-runtime unless explicitly accepted in a release gate."
+  },
+  "validationAndReleaseGates": {
+    "copilotLocalBaseline": ["npm run check from D:\\Github\\copilot_local", "npm test from D:\\Github\\copilot_local"],
+    "artifactValidation": ["JSON parses without comments/trailing commas.", "Every task has id, phase, dependsOn, and acceptanceCriteria.", "Transport boundaries state unsupported behavior explicitly."],
+    "contractGates": ["Schema validator tests for every schema-backed object.", "Object-model registry invariant tests: duplicate names, extends targets, relationship targets.", "Drift tests against D:\\Github\\copilot-sdk\\nodejs\\src\\index.ts, generated\\rpc.ts, and generated\\session-events.ts.", "Coverage reports keep completePublicCatalog, completeSchemaBackedModel, and completeBehavioralSdkParity separate."],
+    "runtimeGates": ["Batch JSONL golden fixtures parse to stable ParsedResult output.", "Temp MCP/agent/skill materialization cleans up on success and failure.", "No shell-concatenated command strings at subprocess seams.", "Permission profile tests show deny rules override broad allow defaults."],
+    "integrationGates": ["ClippyClaw: pnpm tools:typecheck and pnpm tools:test when touching tools integrations.", "MXC: npm run build/test in D:\\Github\\mxc\\sdk for sandbox adapter changes; native builds only for true sandbox E2E.", "Hermes: use scripts/run_tests.sh per AGENTS.md for Python validation; ui-tui npm checks only when touched.", "copilot_local baseline checks after any extraction affecting current exports."],
+    "releaseGates": ["No secrets in fixtures, logs, generated schemas, or package tarballs.", "Package exports documented and backward-compatible shims provided or migration notes written.", "Optional dependency failures degrade to explicit diagnostics, not import-time crashes in core.", "Manual smoke covers batch run, MCP config, custom agent selection, skills, auth failure, stale session retry, and cleanup."]
+  },
+  "migrationAndConsumerPlans": {
+    "mxc": {
+      "boundary": "Optional sandbox adapter for batch JSONL subprocess execution only; ACP and live SDK JSON-RPC remain separate.",
+      "plan": ["Map RunOptions cwd/addDirs/env/provider/MCP temp files to MXC policy inputs.", "Use @microsoft/mxc-sdk config-based spawn with usePty:false to preserve stdout/stderr parsing.", "Lazy import MXC and emit unsupported-platform diagnostics rather than requiring MXC for normal toolbox use.", "Document MXC as preview defense-in-depth, not a hard security boundary."],
+      "acceptance": ["Sandboxed and unsandboxed batch runners return the same exitCode/signal/timedOut/stdout/stderr shape.", "Provider secrets and MCP headers are redacted and cleaned up.", "MXC unavailable path is test-covered."]
+    },
+    "clippyclaw": {
+      "boundary": "ClippyClaw desktop can consume object-model JSON, provider/session/MCP mappings, and explicit runtime choice; it should not import Electron/runtime-only modules into toolbox core.",
+      "plan": ["Align object-model domain names with clippy-om canonical registry patterns and interfaceOnly behavior.", "Expose toolbox object-model projection as plain JSON-compatible data.", "Map ClippyClaw Copilot provider settings into RunOptions/SessionConfig classification with explicit JSONL-vs-ACP choice.", "Bridge ClippyClaw MCP registry, skills, and agents through toolbox packages."],
+      "acceptance": ["ClippyClaw can validate toolbox projections without runtime UI imports.", "BYOK provider mappings include Azure API version env handling.", "No permission widening when translating skills/agents/tools."]
+    },
+    "clippyAcp": {
+      "boundary": "Existing ACP runtime remains default-compatible; a toolbox batch JSONL runtime is an explicit alternate for scripted one-shot runs.",
+      "plan": ["Map ParsedResult.summary/sessionId/model/usage/tools/skills/MCP events into clippy-acp SessionRecord/Turn metadata.", "Translate review/default PermissionProfileName into batch allow/deny/excluded tool flags without bypassing ACP deny rules.", "Expose object-model and parser coverage diagnostics as optional status output.", "Document when to use ACP versus batch JSONL."],
+      "acceptance": ["defaultRuntime behavior remains unchanged.", "JSONL sessions render with clippy-acp show/wait status shapes when enabled.", "Review deny rules still block PR writes, gh auth token, GitHub API writes, and MCP GitHub write tools."]
+    },
+    "hermes": {
+      "boundary": "Hermes keeps existing Copilot ACP shim; toolbox adds an optional Python-to-Node batch backend after config and fixture boundaries are agreed.",
+      "plan": ["Define serialized SessionConfig-like payload from Python to Node with command/model/agent/reasoning/context/timeout/permissions/MCP/skills/tools.", "Map Hermes ToolEntry schemas into ToolDefinition-compatible JSON and expose executable handlers via MCP, not direct Node callbacks.", "Translate ~/.hermes/config.yaml mcp_servers to MCPServerConfig and guarantee cleanup.", "Map Hermes skills and subagents into skillDirectories, disabledSkills, and CustomAgentConfig where compatible.", "Return normalized summary/error/usage/model/sessionId/events to Hermes sessions, CLI, gateway, and TUI only after targeted tests pass."],
+      "acceptance": ["No default provider behavior changes for existing Hermes users.", "Python bridge invokes Node using argv arrays and try/finally cleanup.", "Existing Hermes approval logic and MCP/skills path checks are not bypassed.", "Docs distinguish Copilot ACP mode from toolbox batch JSONL mode."]
+    }
+  },
+  "phasedTasks": [
+    {
+      "id": "CTB-000",
+      "phase": 0,
+      "title": "Record toolbox architecture artifact",
+      "status": "done",
+      "dependsOn": [],
+      "description": "Create this machine-readable JSON artifact and record that no pre-existing copilot_toolbox/copilot-toolbox folder was found under D:\\Github before artifact creation.",
+      "acceptanceCriteria": ["Artifact exists under copilot-toolbox/ in copilot_local.", "JSON validates with a parser.", "No placeholder implementation code is created."]
+    },
+    {
+      "id": "CTB-001",
+      "phase": 1,
+      "title": "Decide repository and package naming",
+      "status": "pending",
+      "dependsOn": ["CTB-000"],
+      "description": "Choose copilot_toolbox versus copilot-toolbox repository/folder naming, npm package namespace, and compatibility export names.",
+      "acceptanceCriteria": ["Naming decision is recorded.", "Import paths and package names avoid conflict with copilot_local.", "Migration shims are planned before extraction."]
+    },
+    {
+      "id": "CTB-002",
+      "phase": 1,
+      "title": "Extract zero-dependency contracts package",
+      "status": "pending",
+      "dependsOn": ["CTB-001"],
+      "description": "Move or mirror schemas and dependency-free validation/classification helpers into packages/contracts while preserving copilot_local exports.",
+      "acceptanceCriteria": ["All existing schema tests pass.", "Contracts package has no runtime npm dependencies.", "Core contract schemas remain exported."]
+    },
+    {
+      "id": "CTB-003",
+      "phase": 1,
+      "title": "Build object-model package with drift snapshots",
+      "status": "pending",
+      "dependsOn": ["CTB-002"],
+      "description": "Split src/objectModel.js into focused registry, entries, graph, projection, diagnostics, and SDK drift snapshot modules.",
+      "acceptanceCriteria": ["Object-model coverage still reports current entries unless SDK drift is intentionally updated.", "completePublicCatalog, completeSchemaBackedModel, and behavior parity remain separate flags.", "Drift tests compare against copilot-sdk index, generated session-events, and generated RPC shapes."]
+    },
+    {
+      "id": "CTB-004",
+      "phase": 1,
+      "title": "Stabilize batch JSONL runtime package",
+      "status": "pending",
+      "dependsOn": ["CTB-002"],
+      "description": "Extract runCopilotLocal, args/env builders, parser integration, result contract, stale-session retry, and auth/model fallback seams into a batch-runtime package.",
+      "acceptanceCriteria": ["Current runtime.test.js behaviors pass through compatibility exports.", "Batch runtime docs state unsupported live callbacks explicitly.", "Subprocess invocation uses argv arrays and shell=false semantics."]
+    },
+    {
+      "id": "CTB-005",
+      "phase": 1,
+      "title": "Extract MCP config and temp lifecycle package",
+      "status": "pending",
+      "dependsOn": ["CTB-002"],
+      "description": "Package MCPServerConfig validation, merge behavior, temp config writing, @path CLI handling, and cleanup guarantees.",
+      "acceptanceCriteria": ["__proto__ server-name regression tests pass.", "Secrets in env/headers are only written to temp files and cleanup is covered.", "HTTP/SSE/local variants validate against schema."]
+    },
+    {
+      "id": "CTB-006",
+      "phase": 1,
+      "title": "Extract tool registry and declaration model",
+      "status": "pending",
+      "dependsOn": ["CTB-002"],
+      "description": "Support handler-backed and declaration-only tools, permission gates, JSON Schema parameter conversion, and MCP bridge requirements.",
+      "acceptanceCriteria": ["defineTool remains compatible with existing tests.", "Declaration-only tools can be represented without local handlers.", "Docs state local handlers require MCP exposure for Copilot CLI subprocess use."]
+    },
+    {
+      "id": "CTB-007",
+      "phase": 1,
+      "title": "Extract skills and custom agents packages",
+      "status": "pending",
+      "dependsOn": ["CTB-002"],
+      "description": "Package GitHub .agent.md, Claude subagent, Agent Skill fork, SKILL.md parsing/loading/filtering/materialization with safe path checks.",
+      "acceptanceCriteria": ["Agent and skill loader/materialization tests pass.", "Path traversal and overwrite protections remain covered.", "Permission-restricting allowedTools lists are not widened during translation."]
+    },
+    {
+      "id": "CTB-008",
+      "phase": 2,
+      "title": "Complete SDK SessionConfig field classification",
+      "status": "pending",
+      "dependsOn": ["CTB-003", "CTB-004", "CTB-005", "CTB-006", "CTB-007"],
+      "description": "Classify every @github/copilot-sdk SessionConfig/MessageOptions field as batch-lowerable, temp-materialized, live-json-rpc-only, acp-only, unsupported, or unknown.",
+      "acceptanceCriteria": ["No SDK field can be silently dropped in batch lowering.", "Warnings include machine-readable codes.", "Tests fail when new SDK public fields lack a classification."]
+    },
+    {
+      "id": "CTB-009",
+      "phase": 2,
+      "title": "Design optional live SDK JSON-RPC adapter",
+      "status": "pending",
+      "dependsOn": ["CTB-008"],
+      "description": "Define, but do not overclaim, a live adapter boundary around @github/copilot-sdk CopilotClient/CopilotSession or generated JSON-RPC.",
+      "acceptanceCriteria": ["Batch and live transports have different entrypoints/types.", "send/sendAndWait/on/disconnect lifecycle is covered by fixtures before implementation.", "Canvas/session-fs/telemetry/callback support is marked unimplemented until tests prove it."]
+    },
+    {
+      "id": "CTB-010",
+      "phase": 2,
+      "title": "Design optional ACP adapter",
+      "status": "pending",
+      "dependsOn": ["CTB-003"],
+      "description": "Define ACP runtime objects and fixtures using clippy-acp and Hermes evidence, keeping ACP out of batch buildCopilotArgs.",
+      "acceptanceCriteria": ["ACP initialize/session/new/load/prompt/update fixtures parse.", "Permission/profile behavior is separate from SDK PermissionHandler.", "Docs tell consumers when ACP is preferable to batch JSONL."]
+    },
+    {
+      "id": "CTB-011",
+      "phase": 2,
+      "title": "Implement permission and hook capability matrix",
+      "status": "pending",
+      "dependsOn": ["CTB-008", "CTB-010"],
+      "description": "Model static CLI deny/allow rules, ACP profiles, and SDK live callbacks without conflating their semantics.",
+      "acceptanceCriteria": ["Permission requests have runtimeKind-specific capability diagnostics.", "clippy-acp review profile deny cases have fixtures.", "Hooks are schema-backed or explicitly live-only/unsupported in batch."]
+    },
+    {
+      "id": "CTB-012",
+      "phase": 2,
+      "title": "Finalize provider auth and model surfaces",
+      "status": "pending",
+      "dependsOn": ["CTB-004", "CTB-008"],
+      "description": "Package token validation/resolution, login, model fallback/discovery, provider env lowering, and provider callback classifications.",
+      "acceptanceCriteria": ["ghp_ classic PAT rejection remains tested.", "Azure apiVersion lowering remains covered.", "Provider headers/bearer callbacks are marked live-only or unsupported in batch."]
+    },
+    {
+      "id": "CTB-013",
+      "phase": 2,
+      "title": "Define session telemetry and persistence contracts",
+      "status": "pending",
+      "dependsOn": ["CTB-003", "CTB-004", "CTB-009", "CTB-010"],
+      "description": "Create JSON-serializable contracts for batch results, live session references, ACP session records, usage, trace context, redaction, and persistence adapters.",
+      "acceptanceCriteria": ["Batch result records can represent clearSession/stale retry.", "Live and ACP session records do not reuse incompatible fields without translation.", "Telemetry examples redact secrets and temp config contents."]
+    },
+    {
+      "id": "CTB-014",
+      "phase": 3,
+      "title": "Add optional MXC sandbox adapter",
+      "status": "pending",
+      "dependsOn": ["CTB-004", "CTB-005", "CTB-012"],
+      "description": "Wrap batch subprocess execution with @microsoft/mxc-sdk when available, preserving stdout/stderr and cleanup semantics.",
+      "acceptanceCriteria": ["MXC unavailable emits diagnostic, not import crash.", "usePty:false path preserves parseable stdout/stderr.", "Sandbox policy maps cwd/addDirs/env/network explicitly."]
+    },
+    {
+      "id": "CTB-015",
+      "phase": 3,
+      "title": "Prepare ClippyClaw object-model/provider migration fixtures",
+      "status": "pending",
+      "dependsOn": ["CTB-003", "CTB-005", "CTB-007", "CTB-012"],
+      "description": "Create fixtures proving ClippyClaw can consume toolbox object-model JSON, provider mappings, MCP configs, skills, and custom agents without UI/runtime imports.",
+      "acceptanceCriteria": ["pnpm tools:typecheck and targeted tools tests pass when adapter code is added.", "Object-model canonical names align or differences are documented.", "No provider secrets are persisted in fixtures."]
+    },
+    {
+      "id": "CTB-016",
+      "phase": 3,
+      "title": "Prepare clippy-acp runtime coexistence fixtures",
+      "status": "pending",
+      "dependsOn": ["CTB-004", "CTB-010", "CTB-011", "CTB-013"],
+      "description": "Map batch ParsedResult to clippy-acp SessionRecord/Turn and define explicit runtime selection between ACP and batch JSONL.",
+      "acceptanceCriteria": ["Default ACP runtime remains unchanged.", "Batch JSONL mode is opt-in and test-covered.", "Review permission profile deny cases pass in both relevant runtimes."]
+    },
+    {
+      "id": "CTB-017",
+      "phase": 3,
+      "title": "Prepare Hermes Python-to-Node migration fixtures",
+      "status": "pending",
+      "dependsOn": ["CTB-004", "CTB-005", "CTB-006", "CTB-007", "CTB-010", "CTB-012", "CTB-013"],
+      "description": "Define Hermes bridge payloads and return shapes for optional toolbox backend while preserving existing ACP behavior.",
+      "acceptanceCriteria": ["Hermes config can express copilot_local without changing default provider behavior.", "Tool handlers are routed through MCP or explicit approval layers, not direct callback bypass.", "scripts/run_tests.sh targeted tests are defined for bridge changes."]
+    },
+    {
+      "id": "CTB-018",
+      "phase": 4,
+      "title": "Establish validation matrix and CI gates",
+      "status": "pending",
+      "dependsOn": ["CTB-014", "CTB-015", "CTB-016", "CTB-017"],
+      "description": "Create a validation matrix across core contracts, batch runtime, optional live/ACP/MXC adapters, and consumer fixtures.",
+      "acceptanceCriteria": ["Small targeted commands are documented per package.", "Full suite/release gates are explicit and reproducible.", "CI can run core without optional integration dependencies installed."]
+    },
+    {
+      "id": "CTB-019",
+      "phase": 4,
+      "title": "Plan release packaging and compatibility shims",
+      "status": "pending",
+      "dependsOn": ["CTB-018"],
+      "description": "Define npm packages, exports, semver policy, changelog, migration docs, and copilot_local compatibility shims.",
+      "acceptanceCriteria": ["No consumer must migrate before compatibility shims or documented import replacements exist.", "Package tarball excludes secrets, temp files, and generated scratch output.", "Docs clearly state no full behavioral SDK parity unless using validated live adapter surfaces."]
+    }
+  ],
+  "riskRegister": [
+    {"id": "RISK-001", "risk": "Conflating batch JSONL, SDK JSON-RPC, and ACP semantics.", "mitigation": "Separate runtimeKind discriminants, capability matrices, and package entrypoints."},
+    {"id": "RISK-002", "risk": "Overclaiming @github/copilot-sdk parity.", "mitigation": "Keep completeBehavioralSdkParity false until live adapter tests cover SDK behavior."},
+    {"id": "RISK-003", "risk": "Credential leakage through MCP/provider temp files or logs.", "mitigation": "Central redaction, cleanup tests, no secrets in fixtures, temp-path lifecycle audits."},
+    {"id": "RISK-004", "risk": "Optional integrations becoming mandatory core dependencies.", "mitigation": "Package boundaries, lazy imports, CI without optional dependencies."},
+    {"id": "RISK-005", "risk": "Consumer breakage during extraction.", "mitigation": "Compatibility exports, fixture-first integration plans, targeted consumer validation."},
+    {"id": "RISK-006", "risk": "MXC preview limitations misrepresented as a security guarantee.", "mitigation": "Document defense-in-depth only and require platform capability diagnostics."}
+  ],
+  "evidence": [
+    "D:\\Github\\copilot_local\\README.md",
+    "D:\\Github\\copilot_local\\docs\\SPEC.md",
+    "D:\\Github\\copilot_local\\src\\index.js",
+    "D:\\Github\\copilot_local\\src\\sdkConfig.js",
+    "D:\\Github\\copilot_local\\src\\objectModel.js",
+    "D:\\Github\\copilot_local\\src\\eventSchema.js",
+    "D:\\Github\\copilot_local\\objectmodel\\copilot-sdk-objectmodel.tasks.json",
+    "D:\\Github\\copilot_local\\integrations\\mxc\\copilot-local-integration.tasks.json",
+    "D:\\Github\\copilot_local\\integrations\\clippyclaw\\copilot-local-integration.tasks.json",
+    "D:\\Github\\copilot_local\\integrations\\clippy-acp\\copilot-local-integration.tasks.json",
+    "D:\\Github\\copilot_local\\hermes-agent\\copilot-local-integration.tasks.json",
+    "D:\\Github\\copilot-sdk\\nodejs\\src\\index.ts",
+    "D:\\Github\\copilot-sdk\\nodejs\\src\\types.ts",
+    "D:\\Github\\copilot-sdk\\nodejs\\src\\client.ts",
+    "D:\\Github\\copilot-sdk\\nodejs\\src\\session.ts",
+    "D:\\Github\\clippyclaw\\tools\\clippy-om\\README.md",
+    "D:\\Github\\clippyclaw\\tools\\clippy-acp\\README.md",
+    "D:\\Github\\mxc\\README.md",
+    "D:\\Github\\mxc\\sdk\\README.md",
+    "D:\\Github\\hermes-agent\\AGENTS.md",
+    "D:\\Github\\hermes-agent\\agent\\copilot_acp_client.py"
+  ]
+}

@@ -1,0 +1,184 @@
+{
+  "name": "copilot-sdk-objectmodel-buildout",
+  "version": 1,
+  "sourceRepository": "D:\\Github\\copilot_local",
+  "referenceRepository": "D:\\Github\\copilot-sdk",
+  "inspiration": "D:\\Github\\clippyclaw\\tools\\clippy-om",
+  "currentState": {
+    "completePublicCatalog": true,
+    "completeSchemaBackedModel": false,
+    "completeBehavioralSdkParity": false,
+    "implementedNow": [
+      "src/objectModel.js static registry/catalog",
+      "object model graph projection",
+      "JSON Schema-compatible projection",
+      "diagnostics and coverage reporting",
+      "schemas for high-value runtime contracts",
+      "SDK config lowering for batch JSONL Copilot CLI mode"
+    ],
+    "notImplementedYet": [
+      "Persistent CopilotClient/CopilotSession JSON-RPC transport",
+      "Lossless live callbacks for hooks/onEvent/onPermissionRequest/onUserInputRequest/onElicitationRequest",
+      "Canvas host/runtime behavior",
+      "Session FS provider behavior",
+      "Declaration-only tools and command execution over live RPC",
+      "Full generated RPC object model",
+      "Full schema-backed coverage for all SDK public interfaces/classes"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "SDKOM-001",
+      "title": "Split static registry into an objectmodel package",
+      "priority": 1,
+      "status": "pending",
+      "steps": [
+        "Move src/objectModel.js into a structured objectmodel package or folder while preserving the public ./objectModel export.",
+        "Separate entry definitions, registry invariants, graph projection, JSON projection, diagnostics, and coverage into focused files.",
+        "Keep the implementation zero-dependency and Node-safe, following clippy-om's registry/projection separation without importing Zod."
+      ],
+      "acceptanceCriteria": [
+        "Public exports remain backward compatible.",
+        "Tests still report complete public catalog and partial schema-backed coverage accurately."
+      ]
+    },
+    {
+      "id": "SDKOM-002",
+      "title": "Add generated SDK public surface snapshots",
+      "priority": 2,
+      "status": "pending",
+      "steps": [
+        "Generate or import a checked-in snapshot of @github/copilot-sdk nodejs/src/index.ts public exports.",
+        "Generate or import a checked-in snapshot of generated/rpc.ts method/request/response names.",
+        "Generate or import a checked-in snapshot of generated/session-events.ts / session-events.schema.json.",
+        "Compare snapshots to src/objectModel.js entries and fail tests on drift."
+      ],
+      "acceptanceCriteria": [
+        "Object model drift is detected automatically when copilot-sdk adds/removes public types.",
+        "No hand-maintained count assertion is the only drift guard."
+      ]
+    },
+    {
+      "id": "SDKOM-003",
+      "title": "Model SessionConfig and lowering losslessly",
+      "priority": 3,
+      "status": "pending",
+      "steps": [
+        "Create object-model entries/projections for SessionConfig, SessionConfigBase, ResumeSessionConfig, and MessageOptions.",
+        "Classify every field as batch-lowerable, temp-materialized, live-RPC-only, or unsupported.",
+        "Make lowerSdkSessionConfig expose that classification in warnings/diagnostics.",
+        "Add tests for lossless field classification and lossy batch-mode lowering."
+      ],
+      "acceptanceCriteria": [
+        "Every SessionConfig field from copilot-sdk has an explicit lowering classification.",
+        "SDK-only live callback fields are never silently implied to work in batch mode."
+      ]
+    },
+    {
+      "id": "SDKOM-004",
+      "title": "Design CopilotLocalClient and CopilotLocalSession live transport",
+      "priority": 4,
+      "status": "pending",
+      "steps": [
+        "Decide whether live/session parity should use Copilot CLI JSON-RPC (copilot-sdk style), ACP, or remain out of scope.",
+        "If approved, create CopilotLocalClient and CopilotLocalSession wrappers separate from runCopilotLocal batch mode.",
+        "Implement start/stop/create/resume/send/sendAndWait/on/off lifecycle methods against the chosen live protocol.",
+        "Keep batch JSONL mode and live/session mode as distinct transports."
+      ],
+      "acceptanceCriteria": [
+        "Docs clearly distinguish batch JSONL compatibility from live copilot-sdk behavioral parity.",
+        "No ACP consumer is wired through buildCopilotArgs, which is batch-mode only."
+      ]
+    },
+    {
+      "id": "SDKOM-005",
+      "title": "Model generated RPC shapes",
+      "priority": 5,
+      "status": "pending",
+      "steps": [
+        "Catalog createServerRpc/createSessionRpc methods from copilot-sdk generated/rpc.ts.",
+        "Add object-model entries for RPC request, response, notification, and result payloads.",
+        "Add JSON projection metadata for RPC method names, direction, params, and result shapes.",
+        "Add fixtures proving clippy-acp/hermes/live clients can reason about method names without importing generated TS."
+      ],
+      "acceptanceCriteria": [
+        "RPC method catalog is complete and drift-tested.",
+        "Batch-only mode reports RPC entries as cataloged but not implemented."
+      ]
+    },
+    {
+      "id": "SDKOM-006",
+      "title": "Model tools and commands beyond handler-backed bridge",
+      "priority": 6,
+      "status": "pending",
+      "steps": [
+        "Support declaration-only Tool entries in addition to handler-backed defineTool entries.",
+        "Model CommandDefinition/CommandContext/CommandHandler and command events.",
+        "Define how local handlers become callable by Copilot CLI: MCP stdio bridge, not in-process callback magic.",
+        "Add tests for declaration-only tools, handler-backed tools, and MCP-bridged tools."
+      ],
+      "acceptanceCriteria": [
+        "copilot_local can represent SDK tool metadata even when no local JS handler exists.",
+        "Docs do not imply createToolExecutionBridge is wired into a live subprocess by itself."
+      ]
+    },
+    {
+      "id": "SDKOM-007",
+      "title": "Model hooks, permissions, elicitation, and user input",
+      "priority": 7,
+      "status": "pending",
+      "steps": [
+        "Expand hook/permission/user-input/elicitation schemas from payload-only coverage to object-model entries with transport requirements.",
+        "Classify each as batch-lowerable, static-policy-only, or live-protocol-only.",
+        "Add clippy-acp permission profile mapping as a separate static policy adapter."
+      ],
+      "acceptanceCriteria": [
+        "Static CLI deny/allow rules are not confused with live PermissionHandler callbacks.",
+        "Consumers can query whether a field requires live transport."
+      ]
+    },
+    {
+      "id": "SDKOM-008",
+      "title": "Model Canvas, Session FS, telemetry, and extensions",
+      "priority": 8,
+      "status": "pending",
+      "steps": [
+        "Add interface-only entries for Canvas and Session FS behaviors with explicit unsupported/batch-incompatible diagnostics.",
+        "Add telemetry and extension object model entries with stable metadata.",
+        "Add tests asserting these domains remain cataloged even when not behaviorally implemented."
+      ],
+      "acceptanceCriteria": [
+        "Object model completeness reports distinguish known-but-unimplemented from unknown/missing."
+      ]
+    },
+    {
+      "id": "SDKOM-009",
+      "title": "Add full schema-backed coverage incrementally",
+      "priority": 9,
+      "status": "pending",
+      "steps": [
+        "Prioritize schemas for SessionConfig, MessageOptions, Tool, CommandDefinition, PermissionRequest, Hooks, UserInput, Elicitation, and RPC payloads.",
+        "Keep every schema self-contained with only local #/definitions refs until a safe external-ref resolver exists.",
+        "Track schema-backed coverage percentage in CI and docs."
+      ],
+      "acceptanceCriteria": [
+        "completeSchemaBackedModel moves upward over time with explicit milestones.",
+        "Schema-backed additions include negative tests for invalid objects."
+      ]
+    },
+    {
+      "id": "SDKOM-010",
+      "title": "Consumer compatibility fixtures",
+      "priority": 10,
+      "status": "pending",
+      "steps": [
+        "Add fixtures for D:\\Github\\clippyclaw\\tools\\clippy-acp SessionRecord/Turn and ACP permission/session-update objects.",
+        "Add fixtures for D:\\Github\\mxc sandbox policy integration.",
+        "Add fixtures for D:\\Github\\hermes-agent Copilot ACP and MCP/skills/tool registry mappings."
+      ],
+      "acceptanceCriteria": [
+        "Consumer integrations can validate against object-model projections without importing consumer runtime code."
+      ]
+    }
+  ]
+}

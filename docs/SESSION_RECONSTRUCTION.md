@@ -1,5 +1,9 @@
 # Session reconstruction
 
+> **Archived provenance:** this document describes the historical Paperclip session that produced the original
+> adapter snapshots. It is not the current implementation status; use `README.md` and `docs/SPEC.md` for the
+> maintained contract.
+
 Primary session: `c37b3db6-8e22-4598-9d81-567412f7647e`
 
 ## Local session artifacts

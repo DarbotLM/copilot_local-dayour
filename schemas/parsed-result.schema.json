@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://copilot-local-adapter/schemas/parsed-result.schema.json",
+  "title": "ParsedResult",
+  "description": "Return shape of parseCopilotJsonl(stdout) in src/parse.js.",
+  "type": "object",
+  "properties": {
+    "sessionId": { "type": ["string", "null"] },
+    "exitCode": { "type": ["number", "null"] },
+    "summary": { "type": "string" },
+    "errorMessage": { "type": ["string", "null"] },
+    "usage": {
+      "type": "object",
+      "properties": {
+        "inputTokens": { "type": "number" },
+        "outputTokens": { "type": "number" },
+        "cachedInputTokens": { "type": "number" }
+      },
+      "required": ["inputTokens", "outputTokens", "cachedInputTokens"]
+    },
+    "premiumRequests": { "type": "number" },
+    "model": { "type": ["string", "null"] },
+    "events": { "type": "array", "items": { "type": "object" }, "description": "See session-event.schema.json." },
+    "messages": { "type": "array", "items": { "type": "object" } },
+    "reasoning": { "type": "array", "items": { "type": "object" } },
+    "tools": { "type": "array", "items": { "type": "object" } },
+    "sessions": { "type": "array", "items": { "type": "object" } },
+    "skills": { "type": "array", "items": { "type": "object" } },
+    "mcpServers": { "type": "array", "items": { "type": "object" } },
+    "userMessages": { "type": "array", "items": { "type": "object" } },
+    "intents": { "type": "array", "items": { "type": "object" } },
+    "turns": { "type": "array", "items": { "type": "object" } },
+    "unknownEvents": { "type": "array", "items": { "type": "object" } },
+    "codeChanges": { "type": ["object", "null"] },
+    "totalApiDurationMs": { "type": ["number", "null"] },
+    "sessionDurationMs": { "type": ["number", "null"] }
+  },
+  "required": ["sessionId", "exitCode", "summary", "errorMessage", "usage", "premiumRequests", "model", "events"],
+  "additionalProperties": true
+}
