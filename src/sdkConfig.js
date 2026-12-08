@@ -1,4 +1,5 @@
-import { copyFile, mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { lstat, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -104,8 +105,8 @@ function assertSafePathSegment(value, label) {
   if (!text || text === "." || text === "..") {
     throw new Error(`${label} must be a non-empty name (received ${JSON.stringify(value)}).`);
   }
-  if (/[\\/]/.test(text) || text.includes("\0")) {
-    throw new Error(`${label} must not contain path separators or NUL bytes (received ${JSON.stringify(value)}).`);
+  if (/[\\/:]/.test(text) || text.includes("\0")) {
+    throw new Error(`${label} must not contain path separators, colons, or NUL bytes (received ${JSON.stringify(value)}).`);
   }
   return text;
 }
@@ -250,11 +251,9 @@ export async function materializeCustomAgentsDirectory(customAgents, { rootDir, 
   // real working directory), it is never ours to delete.
   const ownsBaseDir = rootDir === undefined;
   const baseDir = rootDir ?? (await mkdtemp(path.join(os.tmpdir(), "copilot-local-agents-")));
-  const agentsDir = path.join(baseDir, ".github", "agents");
-  await mkdir(agentsDir, { recursive: true });
-
   const files = [];
   try {
+    const agentsDir = await ensureMaterializationDirectory(baseDir, ".github", "agents");
     for (const agent of agents) {
       const validation = validateNamed("CustomAgentConfig", agent);
       if (!validation.valid) {
@@ -266,15 +265,14 @@ export async function materializeCustomAgentsDirectory(customAgents, { rootDir, 
       }
       const filePath = resolveWithinBase(agentsDir, `${assertSafePathSegment(agent.name, "customAgents[].name")}.agent.md`);
       await assertNoCollision(filePath, { overwrite, label: `A custom agent file for "${agent.name}"` });
-      await writeFile(filePath, serializeCustomAgentMarkdown(agent), "utf8");
+      await writeMaterializedFile(filePath, serializeCustomAgentMarkdown(agent), overwrite);
       files.push(filePath);
     }
+    return { dir: baseDir, agentsDir, files };
   } catch (error) {
     if (ownsBaseDir) await removeDirectoryBestEffort(baseDir);
     throw error;
   }
-
-  return { dir: baseDir, agentsDir, files };
 }
 
 /**
@@ -296,39 +294,61 @@ export async function materializeSkillsDirectory(
 
   const ownsBaseDir = rootDir === undefined;
   const baseDir = rootDir ?? (await mkdtemp(path.join(os.tmpdir(), "copilot-local-skills-")));
-  const skillsDir = path.join(baseDir, ".agents", "skills");
-
   const names = [];
   try {
+    const skillsDir = await ensureMaterializationDirectory(baseDir, ".agents", "skills");
     for (const { manifest } of enabled) {
       const safeName = assertSafePathSegment(manifest.name, "skill manifest name");
-      const targetDir = resolveWithinBase(skillsDir, safeName);
+      const targetDir = await ensureMaterializationDirectory(skillsDir, safeName);
       const targetFile = path.join(targetDir, "SKILL.md");
       await assertNoCollision(targetFile, { overwrite, label: `A skill file for "${manifest.name}"` });
-      await mkdir(targetDir, { recursive: true });
-      if (manifest.source) {
-        await copyFile(manifest.source, targetFile);
-      } else {
-        await writeFile(targetFile, `---\nname: ${manifest.name}\n---\n\n${manifest.body ?? ""}\n`, "utf8");
-      }
+      const contents = manifest.source
+        ? await readFile(manifest.source)
+        : `---\nname: ${manifest.name}\n---\n\n${manifest.body ?? ""}\n`;
+      await writeMaterializedFile(targetFile, contents, overwrite);
       names.push(manifest.name);
     }
+    return { dir: baseDir, skillsDir, skills: names };
   } catch (error) {
     if (ownsBaseDir) await removeDirectoryBestEffort(baseDir);
     throw error;
   }
-
-  return { dir: baseDir, skillsDir, skills: names };
 }
 
-async function pathExists(targetPath) {
+async function ensureMaterializationDirectory(baseDir, ...segments) {
+  await mkdir(baseDir, { recursive: true });
+  let directory = await realpath(baseDir);
+  for (const segment of segments) {
+    directory = resolveWithinBase(directory, segment);
+    try {
+      await mkdir(directory);
+    } catch (error) {
+      if (error?.code !== "EEXIST") throw error;
+    }
+    const info = await lstat(directory);
+    if (info.isSymbolicLink() || !info.isDirectory()) {
+      throw new Error(`Materialization directory "${directory}" must be a real directory, not a symlink.`);
+    }
+  }
+  return directory;
+}
+
+async function pathInfo(targetPath) {
   try {
-    await stat(targetPath);
-    return true;
+    return await lstat(targetPath);
   } catch (error) {
-    if (error?.code === "ENOENT") return false;
+    if (error?.code === "ENOENT") return null;
     throw error;
   }
+}
+
+async function writeMaterializedFile(filePath, contents, overwrite) {
+  await writeFile(filePath, contents, {
+    mode: 0o600,
+    flag: overwrite === true
+      ? constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0)
+      : "wx"
+  });
 }
 
 /**
@@ -338,8 +358,12 @@ async function pathExists(targetPath) {
  * to replace an existing same-named agent/skill must opt in with `overwrite: true`.
  */
 async function assertNoCollision(targetPath, { overwrite, label }) {
+  const info = await pathInfo(targetPath);
+  if (info?.isSymbolicLink() || (info && info.nlink > 1)) {
+    throw new Error(`${label} at "${targetPath}" must not be a symlink or hard link.`);
+  }
   if (overwrite === true) return;
-  if (await pathExists(targetPath)) {
+  if (info) {
     throw new Error(
       `${label} already exists at "${targetPath}"; refusing to overwrite it. Pass { overwrite: true } to allow this.`
     );

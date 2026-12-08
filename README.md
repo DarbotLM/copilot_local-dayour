@@ -6,12 +6,24 @@ Standalone GitHub Copilot CLI adapter reconstructed from the Paperclip `copilot_
 
 ```powershell
 cd D:\Github\copilot_local
+npm ci
 npm run check
 npm test
 node .\bin\copilot-local.js --cwd D:\your\repo --model gpt-5.4 --prompt "Reply with hello"
 ```
 
 The adapter shells out to an installed GitHub Copilot CLI. Authenticate first with `copilot login` or `node .\bin\copilot-local.js login`.
+
+## Validation and dependency security
+
+The existing Pages workflow validates pull requests with read-only permissions and only deploys
+`main`. Reproduce its checks with `npm ci`, `npm run check`, `npm test`, and `npm audit` at the
+repository root, then `npm ci`, `npm audit`, `npm run typecheck`, and `npm run build` in `website`.
+The website's webpack, tinypool, serialize-javascript, websocket-driver, and SockJS UUID overrides
+select patched releases beyond upstream constraints; retain them until upstream dependencies
+resolve to patched versions without overrides. Audit findings must be investigated, not suppressed.
+The Paperclip adapter requires its original workspace's base tsconfig and `@paperclipai/adapter-utils`;
+it cannot be validated standalone in this repository.
 
 ## Runtime contract
 
@@ -206,7 +218,8 @@ new agents/skills, so they are materialized as `.github/agents/*.agent.md` / `.a
 under a temp directory (added via `--add-dir`) by default, or directly into a real working directory when
 `options.materializeInWorkingDirectory: true` is passed for guaranteed discovery -- materialization rejects
 names containing path separators, refuses to overwrite a pre-existing same-named file unless
-`options.overwriteExistingAgentsAndSkills: true`, and rolls back anything already written if a later step
+`options.overwriteExistingAgentsAndSkills: true`, rejects symlinked destination components and
+symlinked or hard-linked destination files even with overwrite enabled, and rolls back temp files if a later step
 fails, so partial failures never orphan temp files (including MCP server secrets) on disk. In-process-only SDK
 concepts (`tools[]` handlers, `hooks`, `onPermissionRequest`, `commands`, etc.) cannot be lowered to subprocess
 args and are surfaced in `warnings` instead of silently dropped. The pure lowering step (no CLI-arg building)
@@ -245,6 +258,14 @@ subdirectories (matching `copilot-sdk`'s `skillDirectories` semantics), validate
 HTTP/SSE, matching `copilot-sdk`'s `MCPServerConfig` union) and writes a temp `{"mcpServers": {...}}` JSON file
 -- the same shape as a real `~/.copilot/mcp-config.json` -- for use with `--additional-mcp-config`.
 `cleanupTempMcpConfigFile`/`mergeMcpServerMaps` round out the lifecycle.
+Optional `fileName` values must be single filenames (no path separators, colons, or NUL bytes).
+Files are created exclusively with owner-only permissions on POSIX. Cleanup only removes directories
+created by `writeTempMcpConfigFile` in the current process; unknown paths are ignored.
+
+Materialize configuration only in directories not concurrently writable by untrusted processes.
+Filesystem checks reject existing links but do not provide an OS sandbox against concurrent directory
+replacement. The adapter's default broad tool permissions are intended for trusted automation:
+use `allowAllTools: false`, explicit tool/path/URL policies, and an isolated runtime for untrusted task content.
 
 ### Tool schema bridge (`src/tools.js`)
 
