@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { access, link, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -71,8 +71,27 @@ test("MCP, local tools, and SDK config bridges materialize safely and cleanly", 
   assert.equal(Object.getPrototypeOf(protoConfig.mcpServers), Object.prototype);
   const mcpFile = await writeTempMcpConfigFile({ localA: { command: "node", args: ["server.js"] } }, { dir: os.tmpdir() });
   assert.deepEqual(JSON.parse(await readFile(mcpFile, "utf8")), { mcpServers: { localA: { type: "local", command: "node", args: ["server.js"] } } });
+  if (process.platform !== "win32") assert.equal((await stat(mcpFile)).mode & 0o777, 0o600);
   await cleanupTempMcpConfigFile(mcpFile);
   assert.equal(await exists(mcpFile), false);
+  await cleanupTempMcpConfigFile(mcpFile);
+  const mcpRoot = await makeTempDir("copilot-local-mcp-test-");
+  try {
+    const sentinel = path.join(mcpRoot, "keep.json");
+    await writeFile(sentinel, "keep", "utf8");
+    for (const fileName of ["../keep.json", "..\\keep.json", "/keep.json", "C:\\keep.json", "stream:secret", ".", "..", "", "a\0b"]) {
+      await assert.rejects(writeTempMcpConfigFile({}, { dir: mcpRoot, fileName }), /fileName must be/);
+    }
+    await cleanupTempMcpConfigFile(sentinel);
+    assert.equal(await readFile(sentinel, "utf8"), "keep");
+    assert.deepEqual(await readdir(mcpRoot), ["keep.json"]);
+    const customFile = await writeTempMcpConfigFile({}, { dir: mcpRoot, fileName: "custom.json" });
+    assert.equal(path.basename(customFile), "custom.json");
+    await cleanupTempMcpConfigFile(customFile);
+    assert.deepEqual(await readdir(mcpRoot), ["keep.json"]);
+  } finally {
+    await rm(mcpRoot, { recursive: true, force: true });
+  }
   assert.deepEqual(mergeMcpServerMaps({ shared: { command: "a" } }, { shared: { command: "b" }, onlyB: { command: "c" } }), {
     shared: { command: "b" },
     onlyB: { command: "c" }
@@ -127,7 +146,10 @@ test("MCP, local tools, and SDK config bridges materialize safely and cleanly", 
     assert.equal(await exists(path.join(result.agentsDir, "researcher.agent.md")), true);
     await assert.rejects(materializeCustomAgentsDirectory([{ description: "bad" }], { rootDir: agentsRoot }), /failed schema validation/);
     await assert.rejects(materializeCustomAgentsDirectory([{ name: "../evil", prompt: "bad" }], { rootDir: agentsRoot }), /must not contain path separators/);
+    await assert.rejects(materializeCustomAgentsDirectory([{ name: "agent:stream", prompt: "bad" }], { rootDir: agentsRoot }), /must not contain path separators/);
     await assert.rejects(materializeCustomAgentsDirectory([{ name: "researcher", prompt: "overwrite" }], { rootDir: agentsRoot }), /refusing to overwrite/);
+    await materializeCustomAgentsDirectory([{ name: "researcher", prompt: "overwrite" }], { rootDir: agentsRoot, overwrite: true });
+    assert.match(await readFile(path.join(result.agentsDir, "researcher.agent.md"), "utf8"), /overwrite/);
   } finally {
     await rm(agentsRoot, { recursive: true, force: true });
   }
@@ -144,6 +166,7 @@ test("MCP, local tools, and SDK config bridges materialize safely and cleanly", 
     assert.equal(await exists(path.join(result.skillsDir, "keep-me", "SKILL.md")), true);
     assert.equal(await exists(path.join(result.skillsDir, "drop-me", "SKILL.md")), false);
     await assert.rejects(materializeSkillsDirectory([skillsParent], { rootDir: skillsRoot }), /refusing to overwrite/);
+    await materializeSkillsDirectory([skillsParent], { rootDir: skillsRoot, overwrite: true });
 
     const maliciousParent = await makeTempDir("copilot-local-skills-malicious-");
     try {
@@ -215,4 +238,57 @@ test("MCP, local tools, and SDK config bridges materialize safely and cleanly", 
   const require = createRequire(import.meta.url);
   const exportedSchema = require("copilot-local-adapter/schemas/run-options.schema.json");
   assert.equal(exportedSchema.title, "RunOptions");
+});
+
+test("materialization rejects linked destination directories and files even when overwrite is enabled", async () => {
+  const parent = await makeTempDir("copilot-local-linked-destinations-");
+  try {
+    const outside = path.join(parent, "outside");
+    const source = path.join(parent, "source");
+    await mkdir(outside);
+    await mkdir(path.join(source, "keep-me"), { recursive: true });
+    const sentinel = path.join(outside, "keep.txt");
+    await writeFile(sentinel, "unchanged");
+    await writeFile(path.join(source, "keep-me", "SKILL.md"), "---\nname: keep-me\n---\n\nKeep.\n");
+    const agents = [{ name: "researcher", prompt: "Research." }];
+    const cases = [
+      { segments: [".github"], materialize: (options) => materializeCustomAgentsDirectory(agents, options) },
+      { segments: [".github", "agents"], materialize: (options) => materializeCustomAgentsDirectory(agents, options) },
+      { segments: [".agents"], materialize: (options) => materializeSkillsDirectory([source], options) },
+      { segments: [".agents", "skills"], materialize: (options) => materializeSkillsDirectory([source], options) },
+      { segments: [".agents", "skills", "keep-me"], materialize: (options) => materializeSkillsDirectory([source], options) }
+    ];
+    for (const [index, { segments, materialize }] of cases.entries()) {
+      const rootDir = path.join(parent, `directory-${index}`);
+      const destination = path.join(rootDir, ...segments);
+      await mkdir(path.dirname(destination), { recursive: true });
+      await symlink(outside, destination, process.platform === "win32" ? "junction" : "dir");
+      for (const overwrite of [false, true]) {
+        await assert.rejects(materialize({ rootDir, overwrite }), /not a symlink/);
+      }
+      assert.deepEqual(await readdir(outside), ["keep.txt"]);
+    }
+    for (const kind of ["symlink", "hardlink"]) {
+      for (const isSkill of [false, true]) {
+        const rootDir = path.join(parent, `${kind}-${isSkill}`);
+        const destination = isSkill
+          ? path.join(rootDir, ".agents", "skills", "keep-me", "SKILL.md")
+          : path.join(rootDir, ".github", "agents", "researcher.agent.md");
+        await mkdir(path.dirname(destination), { recursive: true });
+        if (kind === "symlink") await symlink(sentinel, destination, "file");
+        else await link(sentinel, destination);
+        for (const overwrite of [false, true]) {
+          await assert.rejects(
+            isSkill
+              ? materializeSkillsDirectory([source], { rootDir, overwrite })
+              : materializeCustomAgentsDirectory(agents, { rootDir, overwrite }),
+            /must not be a symlink or hard link/
+          );
+        }
+        assert.equal(await readFile(sentinel, "utf8"), "unchanged");
+      }
+    }
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
 });

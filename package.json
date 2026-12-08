@@ -41,6 +41,6 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@github/copilot-sdk": "1.0.15"
+    "@github/copilot-sdk": "1.0.34"
   }
 }
