@@ -3,6 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { getSchema, validateNamed } from "./schema.js";
 
+const tempConfigDirectories = new Map();
+
 function joinValidationErrors(errors) {
   return errors.map((message) => `- ${message}`).join("\n");
 }
@@ -42,17 +44,30 @@ export function buildMcpServersConfigFile(mcpServers) {
 
 export async function writeTempMcpConfigFile(mcpServers, options = {}) {
   const config = buildMcpServersConfigFile(mcpServers);
+  const fileName = options.fileName ?? "mcp-config.json";
+  if (typeof fileName !== "string" || !fileName.trim() || fileName === "." || fileName === ".." ||
+      /[\\/:\0]/.test(fileName)) {
+    throw new Error("MCP config fileName must be a single non-empty file name without path separators, colons, or NUL bytes.");
+  }
   const baseDir = options.dir ?? os.tmpdir();
   const tempDir = await mkdtemp(path.join(baseDir, "copilot-local-mcp-"));
-  const fileName = options.fileName ?? "mcp-config.json";
   const filePath = path.join(tempDir, fileName);
-  await writeFile(filePath, `${JSON.stringify(config, null, 2)}\n`, "utf8");
+  try {
+    await writeFile(filePath, `${JSON.stringify(config, null, 2)}\n`, { encoding: "utf8", mode: 0o600, flag: "wx" });
+    tempConfigDirectories.set(filePath, tempDir);
+  } catch (error) {
+    await rm(tempDir, { recursive: true, force: true });
+    throw error;
+  }
   return filePath;
 }
 
 export async function cleanupTempMcpConfigFile(filePath) {
+  const tempDir = tempConfigDirectories.get(filePath);
+  if (!tempDir) return;
   try {
-    await rm(path.dirname(filePath), { recursive: true, force: true });
+    await rm(tempDir, { recursive: true, force: true });
+    tempConfigDirectories.delete(filePath);
   } catch {}
 }
 

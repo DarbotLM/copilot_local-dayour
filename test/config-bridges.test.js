@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -71,8 +71,27 @@ test("MCP, local tools, and SDK config bridges materialize safely and cleanly", 
   assert.equal(Object.getPrototypeOf(protoConfig.mcpServers), Object.prototype);
   const mcpFile = await writeTempMcpConfigFile({ localA: { command: "node", args: ["server.js"] } }, { dir: os.tmpdir() });
   assert.deepEqual(JSON.parse(await readFile(mcpFile, "utf8")), { mcpServers: { localA: { type: "local", command: "node", args: ["server.js"] } } });
+  if (process.platform !== "win32") assert.equal((await stat(mcpFile)).mode & 0o777, 0o600);
   await cleanupTempMcpConfigFile(mcpFile);
   assert.equal(await exists(mcpFile), false);
+  await cleanupTempMcpConfigFile(mcpFile);
+  const mcpRoot = await makeTempDir("copilot-local-mcp-test-");
+  try {
+    const sentinel = path.join(mcpRoot, "keep.json");
+    await writeFile(sentinel, "keep", "utf8");
+    for (const fileName of ["../keep.json", "..\\keep.json", "/keep.json", "C:\\keep.json", "stream:secret", ".", "..", "", "a\0b"]) {
+      await assert.rejects(writeTempMcpConfigFile({}, { dir: mcpRoot, fileName }), /fileName must be/);
+    }
+    await cleanupTempMcpConfigFile(sentinel);
+    assert.equal(await readFile(sentinel, "utf8"), "keep");
+    assert.deepEqual(await readdir(mcpRoot), ["keep.json"]);
+    const customFile = await writeTempMcpConfigFile({}, { dir: mcpRoot, fileName: "custom.json" });
+    assert.equal(path.basename(customFile), "custom.json");
+    await cleanupTempMcpConfigFile(customFile);
+    assert.deepEqual(await readdir(mcpRoot), ["keep.json"]);
+  } finally {
+    await rm(mcpRoot, { recursive: true, force: true });
+  }
   assert.deepEqual(mergeMcpServerMaps({ shared: { command: "a" } }, { shared: { command: "b" }, onlyB: { command: "c" } }), {
     shared: { command: "b" },
     onlyB: { command: "c" }
